@@ -42,7 +42,8 @@ export class Sfx {
       comp.threshold.value = -14;
       comp.ratio.value = 4;
       this.master.connect(comp).connect(this.ctx.destination);
-      const len = this.ctx.sampleRate;
+      // 2s of noise: long enough for the longest burst plus a random start offset.
+      const len = this.ctx.sampleRate * 2;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
@@ -60,41 +61,43 @@ export class Sfx {
     return this.volumes.muted ? 0 : this.volumes.master;
   }
 
-  /** Big low boom, a bright crack, and a short echo off the graveyard walls. */
+  /**
+   * A deep, heavy blast: a sub-bass drop for the chest thump, saturated low
+   * body, a muffled crack on top, and a long rolling echo off the graveyard.
+   */
   shotgunBlast(): void {
     const ctx = this.ready('weapon');
     if (!ctx) return;
     const t = ctx.currentTime;
-    const pitch = 0.92 + Math.random() * 0.16;
+    const pitch = 0.94 + Math.random() * 0.1;
 
-    // Body of the blast: noise through a falling lowpass.
-    this.noiseBurst(t, 0.55, 1.0, (f) => {
+    // Sub-bass drop: the "boom" you feel.
+    this.tone(t, 'sine', 85 * pitch, 26, 0.5, 1.3, 0.9);
+    // Saturated low punch, driven through a soft clipper for weight.
+    this.tone(t, 'triangle', 160 * pitch, 45, 0.16, 0.9, 0.35, true);
+
+    // Body: noise through a lowpass that starts dark and gets darker.
+    this.noiseBurst(t, 0.9, 1.0, (f) => {
       f.type = 'lowpass';
-      f.frequency.setValueAtTime(7000 * pitch, t);
-      f.frequency.exponentialRampToValueAtTime(320, t + 0.4);
+      f.Q.value = 0.9;
+      f.frequency.setValueAtTime(3200 * pitch, t);
+      f.frequency.exponentialRampToValueAtTime(140, t + 0.7);
     });
-    // Crack
-    this.noiseBurst(t, 0.035, 0.7, (f) => {
-      f.type = 'highpass';
-      f.frequency.value = 2500;
+    // Short muffled crack, kept low in the mix so it doesn't sound thin.
+    this.noiseBurst(t, 0.03, 0.28, (f) => {
+      f.type = 'bandpass';
+      f.frequency.value = 1800;
+      f.Q.value = 0.8;
     });
-    // Thump
-    const osc = ctx.createOscillator();
-    const og = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(140 * pitch, t);
-    osc.frequency.exponentialRampToValueAtTime(38, t + 0.18);
-    og.gain.setValueAtTime(1.1, t);
-    og.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-    osc.connect(og).connect(this.out());
-    osc.start(t);
-    osc.stop(t + 0.32);
-    // Echo
-    this.noiseBurst(t + 0.11, 0.5, 0.18, (f) => {
-      f.type = 'lowpass';
-      f.frequency.setValueAtTime(1400, t + 0.11);
-      f.frequency.exponentialRampToValueAtTime(200, t + 0.6);
-    });
+    // Rolling echoes, each darker and quieter.
+    for (const [delay, gain, cutoff] of [[0.13, 0.32, 900], [0.29, 0.18, 600], [0.5, 0.09, 400]] as const) {
+      this.noiseBurst(t + delay, 0.7, gain, (f) => {
+        f.type = 'lowpass';
+        f.frequency.setValueAtTime(cutoff, t + delay);
+        f.frequency.exponentialRampToValueAtTime(110, t + delay + 0.6);
+      });
+      this.tone(t + delay, 'sine', 60, 30, 0.4, gain * 0.9, 0.5);
+    }
   }
 
   /** Break open, eject both shells, slide two new ones in. Timed to the reload duration. */
@@ -168,6 +171,51 @@ export class Sfx {
     src.connect(f).connect(g).connect(this.out());
     src.start(start, Math.random() * 0.5);
     src.stop(start + dur + 0.02);
+  }
+
+  /** A pitch-dropping oscillator hit, optionally saturated. */
+  private tone(
+    start: number,
+    type: OscillatorType,
+    from: number,
+    to: number,
+    dropSec: number,
+    gain: number,
+    decaySec: number,
+    saturate = false,
+  ): void {
+    const ctx = this.ctx as AudioContext;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, start);
+    osc.frequency.exponentialRampToValueAtTime(to, start + dropSec);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(gain, start + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, start + decaySec);
+    let node: AudioNode = osc;
+    if (saturate) {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this.softClip();
+      node = osc.connect(shaper);
+    }
+    node.connect(g).connect(this.out());
+    osc.start(start);
+    osc.stop(start + decaySec + 0.05);
+  }
+
+  private clipCurve: Float32Array<ArrayBuffer> | null = null;
+
+  private softClip(): Float32Array<ArrayBuffer> {
+    if (!this.clipCurve) {
+      const n = 1024;
+      this.clipCurve = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i / (n - 1)) * 2 - 1;
+        this.clipCurve[i] = Math.tanh(x * 3);
+      }
+    }
+    return this.clipCurve;
   }
 
   /** Short metallic click: band-passed noise. */

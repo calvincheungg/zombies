@@ -90,7 +90,17 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'graveyard-vigil-settings',
-      version: 1,
+      version: 2,
+      // v2 made the default volumes quieter: drop saved volumes from v1 so the new defaults apply.
+      migrate: (persisted, version) => {
+        const state = persisted as { settings?: Record<string, unknown> } | undefined;
+        if (version < 2 && state?.settings) {
+          delete state.settings.volume;
+          delete state.settings.volumeWeapon;
+          delete state.settings.volumeMovement;
+        }
+        return state as unknown as SettingsState;
+      },
       // New settings added later pick up their defaults.
       merge: (persisted, current) => {
         const saved = (persisted as Partial<SettingsState> | undefined)?.settings ?? {};
