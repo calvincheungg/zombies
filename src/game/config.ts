@@ -71,7 +71,8 @@ export const CONFIG = {
     /** Q: a slug skillshot that bursts into a cone of flame behind whatever it hits. */
     Q: {
       cooldownSec: 10,
-      castTimeSec: 0.12,
+      /** League-style cast time: rooted unless you're mid-roll or mid-dash (see AbilitySystem). */
+      castTimeSec: 0.25,
       range: 850,
       speed: 1500,
       /** Collision radius of the slug. */
@@ -92,7 +93,8 @@ export const CONFIG = {
     /** W: a smoke cloud that slows and blinds enemies inside. */
     W: {
       cooldownSec: 16,
-      castTimeSec: 0,
+      /** The wind-up and throw. Cast it during a roll or E dash and you keep moving while you throw. */
+      castTimeSec: 0.28,
       range: 650,
       /** The canister's flight time; it bursts into smoke where it lands. */
       flightSec: 0.45,
@@ -110,14 +112,16 @@ export const CONFIG = {
     /** E: a quick dash toward the cursor that loads one shell. */
     E: {
       cooldownSec: 8,
+      /** E is movement itself: no cast time. */
       castTimeSec: 0,
-      distance: 260,
-      durationSec: 0.15,
+      /** Further and faster than a roll (300 over 0.32 s). */
+      distance: 430,
+      durationSec: 0.17,
     },
     /** R: a shaped mine charge thrown at the cursor: a blast, then burning ground. */
     R: {
       cooldownSec: 45,
-      castTimeSec: 0.2,
+      castTimeSec: 0.3,
       range: 750,
       flightSec: 0.55,
       /** Delay between landing and detonating. */

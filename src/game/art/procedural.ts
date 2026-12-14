@@ -73,6 +73,7 @@ export function buildPlayer(): THREE.Group {
   // Right arm reaching forward with the lantern
   const rArm = mesh(new THREE.BoxGeometry(0.09, 0.09, 0.36), coat, 0.27, 0.96, 0.12);
   rArm.rotation.x = 0.5;
+  rArm.name = 'throwArm';
   body.add(rArm);
   const lantern = new THREE.Group();
   lantern.position.set(0.3, 0.68, 0.32);

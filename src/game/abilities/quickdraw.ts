@@ -11,7 +11,10 @@ export const quickdraw: AbilityDef = {
   name: 'Quickdraw',
   cooldownSec: E.cooldownSec,
   castTimeSec: E.castTimeSec,
-  describe: () => `Dash ${E.distance} toward the cursor and load one shell.`,
+  movement: true,
+  describe: () =>
+    `Dash ${E.distance} toward the cursor (further and faster than a roll) and load one shell. ` +
+    `Throw W or R during the dash to keep moving while you cast.`,
   execute(world: World, target: Vec2): void {
     const p = world.player;
     const toward = sub(target, p.pos);

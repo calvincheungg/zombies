@@ -44,7 +44,7 @@ import {
   updateReload,
 } from './systems/AttackSystem';
 import { canRoll, tryRoll, updateRoll } from './systems/RollSystem';
-import { beginCast, canCast, updateAbilities, updateDash } from './systems/AbilitySystem';
+import { beginCast, canCast, canRollNow, updateAbilities, updateDash } from './systems/AbilitySystem';
 import { updateAreas } from './systems/AreaSystem';
 import { updateProjectiles } from './systems/ProjectileSystem';
 import { AbilityFx } from './fx/AbilityFx';
@@ -325,7 +325,7 @@ export class Game implements GameApi {
     this.pending.length = 0;
     // A roll pressed just before its cooldown ends still comes out (input buffering).
     const p = w.player;
-    const roll = this.rollBuffer.take(w.tick, canRoll(p) && p.dash === null && p.casting === null);
+    const roll = this.rollBuffer.take(w.tick, canRoll(p) && canRollNow(p));
     if (roll) tryRoll(w, roll.target);
     const pendingCast = this.castBuffer.peek();
     const cast = this.castBuffer.take(w.tick, pendingCast !== null && canCast(p, pendingCast.slot));

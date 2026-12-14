@@ -20,6 +20,12 @@ export class PlayerView {
   private readonly gunArm: THREE.Object3D | null;
   private readonly gunRest = { pos: new THREE.Vector3(), rot: new THREE.Euler() };
   private readonly armRestX: number;
+  private readonly throwArm: THREE.Object3D | null;
+  private readonly throwArmRest = new THREE.Euler();
+  private readonly throwArmRestPos = new THREE.Vector3();
+  /** Throw follow-through after release, 1 → 0. */
+  private throwFollow = 0;
+  private dashLean = 0;
   /** 0 at the hip, 1 shouldered. */
   private aim = 0;
   /** Muzzle kick on firing, decays fast. */
@@ -44,6 +50,11 @@ export class PlayerView {
       this.gunRest.rot.copy(this.gun.rotation);
     }
     this.armRestX = this.gunArm?.rotation.x ?? 0;
+    this.throwArm = this.root.getObjectByName(ANCHORS.throwArm) ?? null;
+    if (this.throwArm) {
+      this.throwArmRest.copy(this.throwArm.rotation);
+      this.throwArmRestPos.copy(this.throwArm.position);
+    }
     this.renderPos = player.pos;
     this.visualFacing = player.facing;
   }
@@ -66,6 +77,12 @@ export class PlayerView {
     this.recoil = Math.max(0, this.recoil - dtSec * 8);
     this.body.position.z = -this.recoil * 0.08;
     this.animateGun(player, moving, dtSec);
+    this.animateThrow(player, dtSec);
+    // E dash: a low forward lunge (a roll has its own tumble below).
+    const dashing = player.dash !== null && player.dash.kind === 'dash';
+    this.dashLean += ((dashing ? 1 : 0) - this.dashLean) * Math.min(1, dtSec * (dashing ? 40 : 12));
+    this.body.rotation.x += 0.45 * this.dashLean;
+    this.body.position.y -= 0.12 * this.dashLean;
     this.hurt = Math.max(0, this.hurt - dtSec * 4);
 
     // Roll: a forward tumble around the hips, crouched low.
@@ -123,6 +140,34 @@ export class PlayerView {
     this.body.rotation.x += 0.08 * k - 0.1 * this.kick;
   }
 
+  /**
+   * W and R: an overhand throw with the lantern-side arm. It winds back over
+   * the cast time (driven by the simulation, so the release lines up with the
+   * projectile spawning) and whips through on release.
+   */
+  private animateThrow(player: Player, dtSec: number): void {
+    const arm = this.throwArm;
+    if (!arm) return;
+    const c = player.casting;
+    let windBack = 0;
+    if (c && (c.slot === 'W' || c.slot === 'R')) {
+      const total = CONFIG.abilities[c.slot].castTimeSec;
+      windBack = Math.min(1, (1 - c.remaining / Math.max(1e-6, total)) * 1.25);
+    }
+    this.throwFollow = Math.max(0, this.throwFollow - dtSec * 4.5);
+    // Back over the shoulder (negative x tips the arm up), then down and forward through the release.
+    let swing = -2.3 * windBack;
+    if (windBack === 0 && this.throwFollow > 0) {
+      // Release: whip from over the shoulder to out in front (fast), then settle back to rest.
+      const u = 1 - this.throwFollow;
+      swing = u < 0.25 ? -2.3 + 3.3 * (u / 0.25) : 1.0 * (1 - (u - 0.25) / 0.75);
+    }
+    arm.rotation.set(this.throwArmRest.x + swing, this.throwArmRest.y, this.throwArmRest.z);
+    arm.position.set(this.throwArmRestPos.x, this.throwArmRestPos.y + 0.12 * windBack, this.throwArmRestPos.z - 0.08 * windBack);
+    // Shoulders turn into the throw.
+    this.body.rotation.y = -0.35 * windBack + (windBack === 0 ? 0.25 * Math.sin(Math.PI * this.throwFollow) : 0);
+  }
+
   onShot(): void {
     this.recoil = 1;
     this.kick = 1;
@@ -132,6 +177,7 @@ export class PlayerView {
 
   /** Q fires a slug: a bigger kick. E has its own motion; W and R are throws. */
   onCast(slot: 'Q' | 'W' | 'E' | 'R'): void {
+    if (slot === 'W' || slot === 'R') this.throwFollow = 1;
     if (slot === 'Q') {
       this.recoil = 1.6;
       this.kick = 1.4;

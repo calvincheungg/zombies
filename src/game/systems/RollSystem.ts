@@ -22,6 +22,8 @@ export function tryRoll(world: World, target: Vec2 | null): boolean {
   const dir = toward.x !== 0 || toward.y !== 0 ? normalize(toward) : fromAngle(p.facing);
   clearAttackOrders(p);
   stopUnit(p);
+  // Rolling out of Q's recoil cancels the rest of the shove.
+  if (p.dash?.kind === 'recoil') p.dash = null;
   const cd = effectiveCooldown(R.cooldownSec, world.rules);
   p.roll = { t: R.durationSec, iframes: R.iframeSec, dir, cooldown: cd, cooldownTotal: Math.max(cd, 1e-6) };
   p.facing = angleOf(dir);

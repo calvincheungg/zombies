@@ -70,14 +70,19 @@ synthesized in `src/game/audio/Sfx.ts`.
 ## Abilities
 
 Abilities quick-cast toward the cursor, and pressing one slightly early (during a windup or just before
-it's ready) buffers it. Hover the ability bar for exact damage at your current attack damage.
+it's ready) buffers it.
+
+Abilities have League-style cast times (Q 0.25s, W 0.28s, R 0.3s). Standing still, a cast roots you.
+Cast during a roll or an E dash and the movement carries on while you throw: **roll + W**, **E + W** and
+**E + R** are the combos. Rolling mid-cast doesn't cancel the cast either. E itself is instant, and it
+can't start mid-roll (it's buffered until the roll ends). Hover the ability bar for exact damage at your current attack damage.
 Tune everything in `CONFIG.abilities`; each ability is its own file in `src/game/abilities/`.
 
 | Key | Ability | Cooldown | What it does |
 |---|---|---|---|
 | Q | Hellfire Slug | 10s | Skillshot slug (850 range). Big damage + knockback on the first enemy hit (90 + 130% AD), then a 70° cone of flame behind the impact (55 + 90% AD). The recoil shoves you back. Fizzles if it hits nothing. |
 | W | Grave Smoke | 16s | Throw a smoke canister (650 range). It bursts where it lands for 45 flat damage (no AD scaling) and leaves a smoke cloud (radius 270, 4.5s). Enemies inside are slowed 45% and blinded: their swings always miss, and if you're outside the smoke they lose you and wander. |
-| E | Quickdraw | 8s | Quick 260 dash toward the cursor that loads one shell. |
+| E | Quickdraw | 8s | Quick 430 dash toward the cursor (further and faster than a roll) that loads one shell. |
 | R | Brimstone Charge | 45s | Lob a mine up to 750 away. It blasts enemies in 260 (160 + 100% AD), hurls them back and stuns them, then the ground burns for 5s. Enemies on the fire catch alight: 22 + 25% AD per second, lasting 2.5s after they leave. |
 
 ## Health

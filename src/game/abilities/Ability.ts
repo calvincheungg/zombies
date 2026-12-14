@@ -11,8 +11,13 @@ export interface AbilityDef {
   readonly slot: AbilitySlot;
   readonly name: string;
   readonly cooldownSec: number;
-  /** Rooted wind-up before the effect fires (0 = instant). */
+  /**
+   * Wind-up before the effect fires (0 = instant). Standing still it roots
+   * you; started during a roll or dash, the movement carries on underneath it.
+   */
   readonly castTimeSec: number;
+  /** A movement ability (a dash): it can't start mid-roll, and a roll can't start mid-dash. */
+  readonly movement?: boolean;
   /** Tooltip text, with damage resolved against the given attack damage. */
   describe(attackDamage: number): string;
   /** Fires the effect toward `target` (the cursor at cast time). */

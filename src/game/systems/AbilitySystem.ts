@@ -8,10 +8,19 @@ import { effectiveCooldown } from './cooldowns';
 
 export const isDashing = (p: Player): boolean => p.dash !== null;
 
-/** Ready, and not mid-cast, mid-roll or mid-dash. */
+/**
+ * Ready and not already casting. Abilities can start mid-roll or mid-dash
+ * (the animation cancel: you keep moving while the cast winds up); only a
+ * movement ability (E) waits for the roll or dash to finish.
+ */
 export function canCast(p: Player, slot: AbilitySlot): boolean {
-  return p.alive && p.casting === null && p.roll.t <= 0 && p.dash === null && p.cooldowns[slot].remaining <= 0;
+  if (!p.alive || p.casting !== null || p.cooldowns[slot].remaining > 0) return false;
+  if (SHOTGUNNER_KIT[slot].movement && (p.roll.t > 0 || (p.dash !== null && p.dash.kind === 'dash'))) return false;
+  return true;
 }
+
+/** A roll can start mid-cast (the cast still fires), but not mid-dash. */
+export const canRollNow = (p: Player): boolean => p.dash === null || p.dash.kind !== 'dash';
 
 /**
  * Quick-cast an ability toward `target`. Starts the cooldown, cancels an

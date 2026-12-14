@@ -47,6 +47,7 @@ export const ANCHORS = {
   armR: 'armR',
   gun: 'gun',
   gunArm: 'gunArm',
+  throwArm: 'throwArm',
 } as const;
 
 export function createModel(key: ModelKey, variant = 0): THREE.Object3D {

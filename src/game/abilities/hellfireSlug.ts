@@ -27,7 +27,10 @@ export const hellfireSlug: AbilityDef = {
     const dir = toward.x === 0 && toward.y === 0 ? vec2(Math.cos(p.facing), Math.sin(p.facing)) : normalize(toward);
     const start = vec2(p.pos.x + dir.x * p.radius, p.pos.y + dir.y * p.radius);
     world.projectiles.push({ kind: 'slug', id: world.nextEntityId++, pos: start, prevPos: start, dir, traveled: 0 });
-    const speed = Q.selfKnockback / Q.selfKnockbackSec;
-    p.dash = { t: Q.selfKnockbackSec, vx: -dir.x * speed, vy: -dir.y * speed, kind: 'recoil' };
+    // Mid-roll or mid-dash, that movement wins over the recoil.
+    if (p.roll.t <= 0 && p.dash === null) {
+      const speed = Q.selfKnockback / Q.selfKnockbackSec;
+      p.dash = { t: Q.selfKnockbackSec, vx: -dir.x * speed, vy: -dir.y * speed, kind: 'recoil' };
+    }
   },
 };

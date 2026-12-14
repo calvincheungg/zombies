@@ -6,6 +6,10 @@ import { lerp, type Vec2 } from '../math/vec2';
 import type { AreaEffect, Projectile } from '../World';
 
 const S = RENDER_SCALE;
+/** How long a smoke cloud takes to evaporate after it ends. */
+const SMOKE_CLEAR_SEC = 1.6;
+/** Peak opacity of each smoke wisp: low, so enemies inside stay visible. */
+const SMOKE_OPACITY = 0.26;
 
 /** A soft round sprite texture: `inner` fading to transparent `outer`. */
 function radialTexture(inner: string, mid: string): THREE.CanvasTexture {
@@ -39,7 +43,10 @@ interface Flare {
 
 interface AreaView {
   root: THREE.Group;
-  puffs: { sprite: THREE.Sprite; phase: number; r: number; a: number }[];
+  kind: AreaEffect['kind'];
+  /** Seconds since the area ended, while smoke evaporates; null while active. */
+  clearing: number | null;
+  puffs: { sprite: THREE.Sprite; phase: number; r: number; a: number; w: number; h: number }[];
   disk: THREE.Mesh | null;
   light: THREE.PointLight | null;
 }
@@ -51,6 +58,8 @@ interface AreaView {
  */
 export class AbilityFx {
   private readonly smokeTex = radialTexture('rgba(150,142,170,0.85)', 'rgba(90,84,110,0.5)');
+  /** Thin, soft wisps for the cloud itself, so enemies inside stay readable. */
+  private readonly wispTex = radialTexture('rgba(185,180,205,0.55)', 'rgba(130,125,150,0.2)');
   private readonly fireTex = radialTexture('rgba(255,230,150,1)', 'rgba(255,110,30,0.6)');
   private readonly emberTex = radialTexture('rgba(255,120,40,0.75)', 'rgba(150,30,10,0.35)');
   private readonly slugs = new Map<EntityId, THREE.Group>();
@@ -61,6 +70,7 @@ export class AbilityFx {
   private readonly fireLights: THREE.PointLight[] = [];
   private readonly pops: { sprite: THREE.Sprite; age: number }[] = [];
   private time = 0;
+  private lastDt = 0;
 
   constructor(private readonly scene: THREE.Scene) {
     for (let i = 0; i < 3; i++) {
@@ -130,6 +140,7 @@ export class AbilityFx {
 
   sync(projectiles: readonly Projectile[], areas: readonly AreaEffect[], alpha: number, dtSec: number): void {
     this.time += dtSec;
+    this.lastDt = dtSec;
     this.syncProjectiles(projectiles, alpha);
     this.syncAreas(areas);
     for (const b of this.bursts) {
@@ -229,37 +240,65 @@ export class AbilityFx {
         this.scene.add(v.root);
       }
       const age = a.total - a.remaining;
+      if (a.kind === 'smoke') {
+        this.animateSmoke(v, age, 0);
+        continue;
+      }
       // Swell in quickly, thin out at the end.
       const fade = Math.min(1, age / 0.35) * Math.min(1, a.remaining / 0.6);
       for (const pf of v.puffs) {
-        const mat = pf.sprite.material as THREE.SpriteMaterial;
-        if (a.kind === 'smoke') {
-          const ang = pf.a + this.time * 0.15;
-          // Billows out from the canister over the first moments.
-          const spread = pf.r * (0.3 + 0.7 * Math.min(1, age / 0.5));
-          pf.sprite.position.set(Math.cos(ang) * spread, 0.7 + 0.15 * Math.sin(this.time + pf.phase), Math.sin(ang) * spread);
-          mat.opacity = 0.75 * fade;
-        } else {
-          const flick = 0.75 + 0.25 * Math.sin(this.time * 13 + pf.phase * 7);
-          pf.sprite.scale.set(0.55 * flick, 0.95 * flick, 1);
-          pf.sprite.position.y = 0.4 + 0.08 * Math.sin(this.time * 9 + pf.phase);
-          mat.opacity = fade * flick;
-        }
+        const flick = 0.75 + 0.25 * Math.sin(this.time * 13 + pf.phase * 7);
+        pf.sprite.scale.set(pf.w * flick, pf.h * flick, 1);
+        pf.sprite.position.y = 0.4 + 0.08 * Math.sin(this.time * 9 + pf.phase);
+        (pf.sprite.material as THREE.SpriteMaterial).opacity = fade * flick;
       }
       if (v.disk) (v.disk.material as THREE.MeshBasicMaterial).opacity = 0.7 * fade;
-      if (a.kind === 'fire') {
-        const l = this.fireLights[fireLight++];
-        if (l) {
-          l.position.set(a.pos.x * S, 0.8, a.pos.y * S);
-          l.intensity = 14 * fade * (0.85 + 0.15 * Math.sin(this.time * 17));
-        }
+      const l = this.fireLights[fireLight++];
+      if (l) {
+        l.position.set(a.pos.x * S, 0.8, a.pos.y * S);
+        l.intensity = 14 * fade * (0.85 + 0.15 * Math.sin(this.time * 17));
       }
     }
     for (let i = fireLight; i < this.fireLights.length; i++) (this.fireLights[i] as THREE.PointLight).intensity = 0;
     for (const [id, v] of this.areas) {
       if (live.has(id)) continue;
+      if (v.kind === 'smoke') {
+        // The cloud doesn't vanish: it lifts, spreads and thins out.
+        v.clearing = (v.clearing ?? 0) + this.lastDt;
+        if (v.clearing < SMOKE_CLEAR_SEC) {
+          this.animateSmoke(v, Infinity, v.clearing / SMOKE_CLEAR_SEC);
+          continue;
+        }
+      }
       this.disposeObject(v.root);
       this.areas.delete(id);
+    }
+  }
+
+  /**
+   * Smoke: faint, low, slowly swirling wisps plus a soft ring at the edge, so
+   * the area reads clearly and the enemies inside stay visible. `clear` runs
+   * 0 → 1 as the cloud evaporates after it ends.
+   */
+  private animateSmoke(v: AreaView, age: number, clear: number): void {
+    const form = Math.min(1, age / 0.5);
+    const lift = clear * clear;
+    const thin = Math.pow(1 - clear, 1.6);
+    for (const pf of v.puffs) {
+      const ang = pf.a + this.time * 0.15;
+      // Billows out from the canister, then (when clearing) drifts outward and up.
+      const spread = pf.r * (0.3 + 0.7 * form) * (1 + 0.45 * clear);
+      pf.sprite.position.set(
+        Math.cos(ang) * spread,
+        0.45 + 0.1 * Math.sin(this.time * 0.8 + pf.phase) + 1.3 * lift,
+        Math.sin(ang) * spread,
+      );
+      pf.sprite.scale.set(pf.w * (1 + 0.5 * clear), pf.h * (1 + 0.9 * clear), 1);
+      (pf.sprite.material as THREE.SpriteMaterial).opacity = SMOKE_OPACITY * Math.min(1, age / 0.35) * thin;
+    }
+    if (v.disk) {
+      (v.disk.material as THREE.MeshBasicMaterial).opacity = 0.22 * form * Math.max(0, 1 - clear * 3);
+      v.disk.rotation.z = -this.time * 0.15;
     }
   }
 
@@ -327,14 +366,23 @@ export class AbilityFx {
     root.position.set(a.pos.x * S, 0, a.pos.y * S);
     const puffs: AreaView['puffs'] = [];
     const R = a.radius * S;
-    for (let i = 0; i < 16; i++) {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeTex, transparent: true, depthWrite: false, opacity: 0 }));
-      const r = i === 0 ? 0 : R * (0.3 + 0.6 * ((i * 0.618) % 1));
-      sprite.scale.setScalar(R * (0.9 + 0.4 * ((i * 0.37) % 1)));
+    for (let i = 0; i < 18; i++) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.wispTex, transparent: true, depthWrite: false, opacity: 0 }));
+      const r = i === 0 ? 0 : R * (0.25 + 0.7 * ((i * 0.618) % 1));
+      // Wide, low wisps rather than tall balls: they hug the ground.
+      const size = R * (0.7 + 0.35 * ((i * 0.37) % 1));
       root.add(sprite);
-      puffs.push({ sprite, phase: i * 1.7, r, a: i * 2.4 });
+      puffs.push({ sprite, phase: i * 1.7, r, a: i * 2.4, w: size, h: size * 0.6 });
     }
-    return { root, puffs, disk: null, light: null };
+    // A faint ring marks exactly where the smoke's edge is.
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(R * 0.96, R, 48),
+      new THREE.MeshBasicMaterial({ color: 0xb8b2d0, transparent: true, opacity: 0, depthWrite: false, fog: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    root.add(ring);
+    return { root, kind: 'smoke', clearing: null, puffs, disk: ring, light: null };
   }
 
   private buildFire(a: AreaEffect): AreaView {
@@ -358,9 +406,9 @@ export class AbilityFx {
       const ang = i * 2.4;
       sprite.position.set(Math.cos(ang) * r, 0.4, Math.sin(ang) * r);
       root.add(sprite);
-      puffs.push({ sprite, phase: i * 1.3, r, a: ang });
+      puffs.push({ sprite, phase: i * 1.3, r, a: ang, w: 0.55, h: 0.95 });
     }
-    return { root, puffs, disk, light: null };
+    return { root, kind: 'fire', clearing: null, puffs, disk, light: null };
   }
 
   private prune(map: Map<EntityId, THREE.Group>, live: Set<EntityId>): void {

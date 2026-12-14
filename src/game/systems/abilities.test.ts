@@ -10,13 +10,16 @@ import { playerInSmoke, updateAreas } from './AreaSystem';
 import { orderAttack, updatePlayerAttack, windupTime } from './AttackSystem';
 import { updatePlayerMovement } from './MovementSystem';
 import { updateProjectiles } from './ProjectileSystem';
+import { canRoll, tryRoll, updateRoll } from './RollSystem';
+import { issueMove } from './MovementSystem';
 
 const A = CONFIG.abilities;
 
 /** The ability-relevant part of Game.tick. */
 const step = (w: World) => (dt: number) => {
   updateAbilities(w, dt);
-  if (!updateDash(w, dt)) {
+  const rolling = updateRoll(w, dt);
+  if (!rolling && !updateDash(w, dt)) {
     updatePlayerAttack(w, dt);
     updatePlayerMovement(w.player, dt, w.statics);
   }
@@ -64,7 +67,7 @@ describe('Q · Hellfire Slug', () => {
 });
 
 describe('W · Grave Smoke', () => {
-  const landTicks = Math.ceil(A.W.flightSec * 30) + 1;
+  const landTicks = Math.ceil((A.W.castTimeSec + A.W.flightSec) * 30) + 1;
 
   it('is thrown like a grenade: it lands, bursts for flat damage (no AD scaling) and leaves smoke', () => {
     const w = testWorld();
@@ -72,6 +75,7 @@ describe('W · Grave Smoke', () => {
     const near = spawnEnemy(w, 'dummy', vec2(500, 100))!;
     const far = spawnEnemy(w, 'dummy', vec2(500, 600))!;
     beginCast(w, 'W', vec2(500, 0));
+    runTicks(w, Math.ceil(A.W.castTimeSec * 30) + 1, step(w));
     expect(w.projectiles.some((p) => p.kind === 'canister')).toBe(true);
     expect(w.areas).toHaveLength(0);
     runTicks(w, landTicks, step(w));
@@ -196,5 +200,65 @@ describe('attack responsiveness', () => {
     orderAttack(w.player, d.id);
     runTicks(w, Math.ceil(0.2 * 30), step(w));
     expect(w.events.some((e) => e.type === 'shot')).toBe(true);
+  });
+});
+
+describe('cast times and animation cancels', () => {
+  const canisterFrom = (w: World): number | null => {
+    const c = w.projectiles.find((p) => p.kind === 'canister');
+    return c && c.kind === 'canister' ? c.from.x : null;
+  };
+
+  it('standing still, a cast roots you until it fires', () => {
+    const w = testWorld();
+    beginCast(w, 'W', vec2(0, 500));
+    issueMove(w.player, vec2(500, 0), w.statics);
+    runTicks(w, Math.floor(A.W.castTimeSec * 30) - 1, step(w));
+    expect(w.player.pos.x).toBe(0);
+    expect(w.projectiles).toHaveLength(0);
+    runTicks(w, 2, step(w));
+    expect(w.projectiles.some((p) => p.kind === 'canister')).toBe(true);
+  });
+
+  it('roll + W: the roll carries on through the throw, which leaves your hand mid-roll', () => {
+    const w = testWorld();
+    tryRoll(w, vec2(1000, 0));
+    runTicks(w, 2, step(w));
+    expect(beginCast(w, 'W', vec2(0, 500))).toBe(true);
+    runTicks(w, Math.ceil(CONFIG.roll.durationSec * 30) + 2, step(w));
+    // Full roll distance despite casting...
+    expect(w.player.pos.x).toBeCloseTo(CONFIG.roll.distance, 0);
+    // ...and the canister was thrown from partway along it.
+    const from = canisterFrom(w);
+    expect(from).not.toBeNull();
+    expect(from!).toBeGreaterThan(50);
+  });
+
+  it('W + roll: rolling mid-cast still throws', () => {
+    const w = testWorld();
+    beginCast(w, 'W', vec2(0, 500));
+    runTicks(w, 3, step(w));
+    expect(canRoll(w.player)).toBe(true);
+    tryRoll(w, vec2(1000, 0));
+    runTicks(w, Math.ceil(A.W.castTimeSec * 30), step(w));
+    expect(canisterFrom(w)).not.toBeNull();
+    expect(w.player.pos.x).toBeGreaterThan(100);
+  });
+
+  it('E + W: the dash carries on through the throw', () => {
+    const w = testWorld();
+    beginCast(w, 'E', vec2(1000, 0));
+    runTicks(w, 1, step(w));
+    expect(beginCast(w, 'W', vec2(0, 500))).toBe(true);
+    runTicks(w, 12, step(w));
+    expect(w.player.pos.x).toBeCloseTo(A.E.distance, 0);
+  });
+
+  it('E is further and faster than a roll, and cannot start mid-roll', () => {
+    expect(A.E.distance).toBeGreaterThan(CONFIG.roll.distance);
+    expect(A.E.distance / A.E.durationSec).toBeGreaterThan(CONFIG.roll.distance / CONFIG.roll.durationSec);
+    const w = testWorld();
+    tryRoll(w, vec2(1000, 0));
+    expect(canCast(w.player, 'E')).toBe(false);
   });
 });
