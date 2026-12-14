@@ -64,11 +64,39 @@ describe('Q · Hellfire Slug', () => {
 });
 
 describe('W · Grave Smoke', () => {
+  const landTicks = Math.ceil(A.W.flightSec * 30) + 1;
+
+  it('is thrown like a grenade: it lands, bursts for flat damage (no AD scaling) and leaves smoke', () => {
+    const w = testWorld();
+    w.player.attackDamage = 500;
+    const near = spawnEnemy(w, 'dummy', vec2(500, 100))!;
+    const far = spawnEnemy(w, 'dummy', vec2(500, 600))!;
+    beginCast(w, 'W', vec2(500, 0));
+    expect(w.projectiles.some((p) => p.kind === 'canister')).toBe(true);
+    expect(w.areas).toHaveLength(0);
+    runTicks(w, landTicks, step(w));
+    expect(w.events.some((e) => e.type === 'smokeBurst')).toBe(true);
+    expect(damageTo(w, near.id)).toBe(A.W.impactDamage);
+    expect(damageTo(w, far.id)).toBe(0);
+    expect(w.areas.some((a) => a.kind === 'smoke')).toBe(true);
+  });
+
+  it('is thrown at most its range', () => {
+    const w = testWorld();
+    beginCast(w, 'W', vec2(5000, 0));
+    runTicks(w, landTicks, step(w));
+    const burst = w.events.find((e) => e.type === 'smokeBurst');
+    expect(burst && burst.type === 'smokeBurst' && Math.round(burst.at.x)).toBe(A.W.range);
+  });
+
   it('slows and blinds enemies inside: their swings always miss', () => {
     const w = testWorld();
     const z = spawnEnemy(w, 'zombie', vec2(110, 0))!;
+    z.hp = z.maxHp = 5000;
     beginCast(w, 'W', vec2(0, 0));
+    runTicks(w, landTicks, step(w));
     expect(playerInSmoke(w)).toBe(true);
+    w.events.length = 0;
     const hp = w.player.hp;
     runTicks(w, 90, step(w));
     expect(z.blind).toBeGreaterThan(0);
@@ -80,13 +108,15 @@ describe('W · Grave Smoke', () => {
   it('a blinded zombie loses a player outside the smoke and wanders', () => {
     const w = testWorld();
     const z = spawnEnemy(w, 'zombie', vec2(500, 0))!;
+    z.hp = z.maxHp = 5000;
     beginCast(w, 'W', vec2(500, 0));
-    runTicks(w, 5, step(w));
+    runTicks(w, landTicks + 3, step(w));
     expect(playerInSmoke(w)).toBe(false);
     expect(z.brain.wander).not.toBeNull();
-    // It isn't homing in: after a second it's no closer than a straight chase would get it.
+    const d0 = distance(z.pos, w.player.pos);
+    // It isn't homing in: after a second it's not much closer than it started.
     runTicks(w, 30, step(w));
-    expect(distance(z.pos, w.player.pos)).toBeGreaterThan(500 - z.baseMoveSpeed * (1 - A.W.slow) * 1.2 - 1);
+    expect(distance(z.pos, w.player.pos)).toBeGreaterThan(d0 - z.baseMoveSpeed * (1 - A.W.slow) - 1);
   });
 });
 

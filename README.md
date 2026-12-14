@@ -76,7 +76,7 @@ Tune everything in `CONFIG.abilities`; each ability is its own file in `src/game
 | Key | Ability | Cooldown | What it does |
 |---|---|---|---|
 | Q | Hellfire Slug | 10s | Skillshot slug (850 range). Big damage + knockback on the first enemy hit (90 + 130% AD), then a 70° cone of flame behind the impact (55 + 90% AD). The recoil shoves you back. Fizzles if it hits nothing. |
-| W | Grave Smoke | 16s | Smoke cloud (radius 270, 4.5s). Enemies inside are slowed 45% and blinded: their swings always miss, and if you're outside the smoke they lose you and wander. |
+| W | Grave Smoke | 16s | Throw a smoke canister (650 range). It bursts where it lands for 45 flat damage (no AD scaling) and leaves a smoke cloud (radius 270, 4.5s). Enemies inside are slowed 45% and blinded: their swings always miss, and if you're outside the smoke they lose you and wander. |
 | E | Quickdraw | 8s | Quick 260 dash toward the cursor that loads one shell. |
 | R | Brimstone Charge | 45s | Lob a mine up to 750 away. It blasts enemies in 260 (160 + 100% AD), hurls them back and stuns them, then the ground burns for 5s. Enemies on the fire catch alight: 22 + 25% AD per second, lasting 2.5s after they leave. |
 

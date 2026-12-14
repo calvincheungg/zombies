@@ -59,6 +59,7 @@ export class AbilityFx {
   private readonly bursts: Burst[] = [];
   private readonly flares: Flare[] = [];
   private readonly fireLights: THREE.PointLight[] = [];
+  private readonly pops: { sprite: THREE.Sprite; age: number }[] = [];
   private time = 0;
 
   constructor(private readonly scene: THREE.Scene) {
@@ -87,6 +88,12 @@ export class AbilityFx {
       mesh.visible = false;
       scene.add(mesh);
       this.flares.push({ mesh, age: Infinity });
+    }
+    for (let i = 0; i < 2; i++) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeTex, transparent: true, depthWrite: false }));
+      sprite.visible = false;
+      scene.add(sprite);
+      this.pops.push({ sprite, age: Infinity });
     }
     for (let i = 0; i < 2; i++) {
       const l = new THREE.PointLight(PALETTE.ember, 0, 6, 1.4);
@@ -137,6 +144,17 @@ export class AbilityFx {
       (b.sprite.material as THREE.SpriteMaterial).opacity = 1 - k;
       b.light.intensity = b.power * (1 - k) * (1 - k);
     }
+    for (const p of this.pops) {
+      p.age += dtSec;
+      const life = 0.5;
+      if (p.age >= life) {
+        p.sprite.visible = false;
+        continue;
+      }
+      const k = p.age / life;
+      p.sprite.scale.setScalar(CONFIG.abilities.W.radius * S * 2.2 * (0.25 + 0.75 * Math.sqrt(k)));
+      (p.sprite.material as THREE.SpriteMaterial).opacity = 0.9 * (1 - k);
+    }
     for (const f of this.flares) {
       f.age += dtSec;
       const life = 0.32;
@@ -166,6 +184,18 @@ export class AbilityFx {
         }
         g.position.set(pos.x * S, 0.85, pos.y * S);
         g.rotation.y = Math.atan2(pr.dir.x, pr.dir.y);
+      } else if (pr.kind === 'canister') {
+        // Canisters share the thrown-object map with mines (ids are unique).
+        liveMines.add(pr.id);
+        let g = this.mines.get(pr.id);
+        if (!g) {
+          g = this.buildCanister();
+          this.mines.set(pr.id, g);
+          this.scene.add(g);
+        }
+        const k = Math.min(1, pr.t / CONFIG.abilities.W.flightSec);
+        g.position.set(pos.x * S, 0.15 + 1.9 * 4 * k * (1 - k), pos.y * S);
+        g.rotation.set(k * 14, Math.atan2(pr.to.x - pr.from.x, pr.to.y - pr.from.y), 0);
       } else {
         liveMines.add(pr.id);
         let g = this.mines.get(pr.id);
@@ -205,7 +235,9 @@ export class AbilityFx {
         const mat = pf.sprite.material as THREE.SpriteMaterial;
         if (a.kind === 'smoke') {
           const ang = pf.a + this.time * 0.15;
-          pf.sprite.position.set(Math.cos(ang) * pf.r, 0.7 + 0.15 * Math.sin(this.time + pf.phase), Math.sin(ang) * pf.r);
+          // Billows out from the canister over the first moments.
+          const spread = pf.r * (0.3 + 0.7 * Math.min(1, age / 0.5));
+          pf.sprite.position.set(Math.cos(ang) * spread, 0.7 + 0.15 * Math.sin(this.time + pf.phase), Math.sin(ang) * spread);
           mat.opacity = 0.75 * fade;
         } else {
           const flick = 0.75 + 0.25 * Math.sin(this.time * 13 + pf.phase * 7);
@@ -249,6 +281,30 @@ export class AbilityFx {
     glow.scale.setScalar(0.8);
     g.add(glow);
     return g;
+  }
+
+  /** A dented tin smoke canister with a verdigris band, trailing a wisp. */
+  private buildCanister(): THREE.Group {
+    const g = new THREE.Group();
+    const tin = new THREE.MeshStandardMaterial({ color: 0x55525e, roughness: 0.5, metalness: 0.7 });
+    const band = new THREE.MeshStandardMaterial({ color: 0x3f7a5a, roughness: 0.6, metalness: 0.3, emissive: 0x0d2a1a });
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.26, 8), tin));
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 8), band));
+    const pin = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.01, 4, 8), tin);
+    pin.position.y = 0.15;
+    g.add(pin);
+    const wisp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.smokeTex, transparent: true, opacity: 0.6, depthWrite: false }));
+    wisp.scale.setScalar(0.5);
+    g.add(wisp);
+    return g;
+  }
+
+  /** The canister popping: a quick ballooning puff of smoke (the cloud itself follows). */
+  smokePop(at: Vec2): void {
+    const p = this.pops.reduce((oldest, x) => (x.age > oldest.age ? x : oldest));
+    p.age = 0;
+    p.sprite.position.set(at.x * S, 0.6, at.y * S);
+    p.sprite.visible = true;
   }
 
   private buildMine(): THREE.Group {

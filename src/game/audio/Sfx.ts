@@ -175,12 +175,18 @@ export class Sfx {
     }
   }
 
-  /** W: a canister popping and a long hiss of smoke. */
+  /** W: the canister clanking down, popping, and a long hiss of smoke. */
   smoke(): void {
     const ctx = this.ready('weapon');
     if (!ctx) return;
     const t = ctx.currentTime;
-    this.click(t, 700, 0.4, 0.05);
+    this.tink(t, 1900, 0.08);
+    this.tone(t, 'sine', 140, 50, 0.15, 0.5, 0.3);
+    this.noiseBurst(t, 0.25, 0.5, (f) => {
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(2200, t);
+      f.frequency.exponentialRampToValueAtTime(300, t + 0.2);
+    });
     this.noiseBurst(t + 0.03, 1.6, 0.3, (f) => {
       f.type = 'highpass';
       f.frequency.setValueAtTime(2500, t);

@@ -40,6 +40,7 @@ export type GameEvent =
   | { type: 'slugBurst'; at: Vec2; dir: Vec2 }
   | { type: 'mineLanded'; id: EntityId; at: Vec2 }
   | { type: 'mineBlast'; at: Vec2 }
+  | { type: 'smokeBurst'; at: Vec2 }
   | { type: 'playerDodged' };
 
 export type Projectile =
@@ -59,6 +60,16 @@ export type Projectile =
       /** Seconds since thrown. Lands at flightSec, detonates after the fuse. */
       t: number;
       landed: boolean;
+      pos: Vec2;
+      prevPos: Vec2;
+    }
+  | {
+      /** W's smoke grenade: arcs to `to` over flightSec, then bursts into a cloud. */
+      readonly kind: 'canister';
+      readonly id: EntityId;
+      readonly from: Vec2;
+      readonly to: Vec2;
+      t: number;
       pos: Vec2;
       prevPos: Vec2;
     };

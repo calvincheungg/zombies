@@ -512,7 +512,7 @@ export class Game implements GameApi {
         case 'cast':
           this.playerView.onCast(ev.slot);
           if (ev.slot === 'Q') this.sfx.slugFire();
-          else if (ev.slot === 'W') this.sfx.smoke();
+          else if (ev.slot === 'W') this.sfx.throwCharge();
           else if (ev.slot === 'E') this.sfx.dash();
           else this.sfx.throwCharge();
           break;
@@ -520,6 +520,10 @@ export class Game implements GameApi {
           this.abilityFx.burst(ev.at, false);
           this.abilityFx.flare(ev.at, ev.dir);
           this.sfx.explosion(false);
+          break;
+        case 'smokeBurst':
+          this.abilityFx.smokePop(ev.at);
+          this.sfx.smoke();
           break;
         case 'mineLanded':
           this.sfx.mineLanded();

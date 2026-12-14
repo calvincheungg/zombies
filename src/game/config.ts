@@ -94,6 +94,10 @@ export const CONFIG = {
       cooldownSec: 16,
       castTimeSec: 0,
       range: 650,
+      /** The canister's flight time; it bursts into smoke where it lands. */
+      flightSec: 0.45,
+      /** Flat burst damage to enemies inside the cloud when it pops (no AD scaling). */
+      impactDamage: 45,
       radius: 270,
       durationSec: 4.5,
       /** Move speed lost inside (0.45 = 45% slower). */

@@ -11,7 +11,8 @@ export function updateProjectiles(world: World, dt: number): void {
   const keep: Projectile[] = [];
   for (const pr of world.projectiles) {
     pr.prevPos = pr.pos;
-    const alive = pr.kind === 'slug' ? updateSlug(world, pr, dt) : updateMine(world, pr, dt);
+    const alive =
+      pr.kind === 'slug' ? updateSlug(world, pr, dt) : pr.kind === 'mine' ? updateMine(world, pr, dt) : updateCanister(world, pr, dt);
     if (alive) keep.push(pr);
   }
   world.projectiles = keep;
@@ -64,6 +65,25 @@ export function detonateSlug(world: World, at: Vec2, dir: Vec2, struck: Enemy | 
     if (d > e.radius && Math.abs(angleDelta(aim, angleOf(to))) > half + Math.asin(Math.min(1, e.radius / d))) continue;
     if (!damageEnemy(world, e, flare)) applyKnockback(e, at, 40, 0.1, 0.2);
   }
+}
+
+function updateCanister(world: World, c: Extract<Projectile, { kind: 'canister' }>, dt: number): boolean {
+  const W = CONFIG.abilities.W;
+  c.t += dt;
+  c.pos = lerp(c.from, c.to, Math.min(1, c.t / W.flightSec));
+  if (c.t < W.flightSec) return true;
+  burstSmoke(world, c.to);
+  return false;
+}
+
+/** The canister pops: flat damage to everyone in the cloud's radius, then the cloud. */
+export function burstSmoke(world: World, at: Vec2): void {
+  const W = CONFIG.abilities.W;
+  world.events.push({ type: 'smokeBurst', at });
+  for (const e of world.enemies) {
+    if (e.alive && distance(e.pos, at) - e.radius <= W.radius) damageEnemy(world, e, W.impactDamage);
+  }
+  world.areas.push({ id: world.nextEntityId++, kind: 'smoke', pos: at, radius: W.radius, remaining: W.durationSec, total: W.durationSec, dps: 0 });
 }
 
 function updateMine(world: World, m: Extract<Projectile, { kind: 'mine' }>, dt: number): boolean {
