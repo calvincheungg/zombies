@@ -28,7 +28,8 @@ export type GameEvent =
   | { type: 'zombieWhiff'; id: EntityId }
   | { type: 'playerHit'; amount: number }
   | { type: 'playerDied' }
-  | { type: 'goldGained'; amount: number; at: Vec2 };
+  | { type: 'goldGained'; amount: number; at: Vec2 }
+  | { type: 'greyRecovered'; amount: number };
 
 /** All simulation state. */
 export interface World {

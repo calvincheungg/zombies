@@ -24,6 +24,7 @@ export function refreshPlayerStats(p: Player): void {
   p.maxHp = s.maxHp;
   p.hp = Math.min(p.maxHp, Math.max(0, p.hp + Math.max(0, hpGain)));
   p.hpRegen = s.hpRegen;
+  p.greyFraction = Math.min(1, s.greyFraction);
   p.moveSpeed = s.moveSpeed;
   p.attackDamage = s.attackDamage;
   p.attackSpeed = s.attackSpeed;

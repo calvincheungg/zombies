@@ -4,6 +4,7 @@ import type { Enemy } from '../entities/Enemy';
 import { isIdle, type Player } from '../entities/Player';
 import { angleOf, distance, sub, type Vec2 } from '../math/vec2';
 import { findEnemy, type World } from '../World';
+import { onEnemyKilled } from './HealthSystem';
 import { issueMove, stopUnit } from './MovementSystem';
 
 export const attackPeriod = (p: Player): number => 1 / p.attackSpeed;
@@ -64,6 +65,7 @@ export function damageEnemy(world: World, e: Enemy, amount: number): boolean {
     e.alive = false;
     e.deadFor = 0;
     stopUnit(e);
+    onEnemyKilled(world);
     const bounty = CONFIG.enemies[e.archetype].gold;
     if (bounty > 0) {
       world.player.gold += bounty;

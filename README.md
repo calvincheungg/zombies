@@ -38,6 +38,14 @@ Open the URL Vite prints (normally http://localhost:5173).
 | Esc | Options |
 | ` | Debug overlay |
 
+## Health
+
+The game is meant to be hard: expect to get hit. A share of every hit (60% at the start) becomes
+**grey health**, the striped part of the health bar. Kill enemies before the timer strip under the bar
+runs out: each kill wins back a third, and 3 kills win it all back (each kill also adds a little time).
+Get hit again and the timer restarts. When it runs out, the grey drains away. There is no passive regen.
+Tune it in `CONFIG.greyHealth` and `CONFIG.player.greyFraction`.
+
 ## Where things live
 
 - `src/game/config.ts`: every tunable number

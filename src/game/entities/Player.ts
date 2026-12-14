@@ -2,6 +2,7 @@ import type { EntityId } from '../commands';
 import { CONFIG } from '../config';
 import { ZERO, type Vec2 } from '../math/vec2';
 import type { Stats } from '../stats';
+import { emptyGrey, type GreyHealth } from '../systems/HealthSystem';
 import type { MobileUnit } from './Entity';
 
 /** Basic-attack state. The attack period starts when the windup starts. */
@@ -24,6 +25,8 @@ export interface Player extends MobileUnit {
   readonly baseStats: Stats;
   maxHp: number;
   hpRegen: number;
+  greyFraction: number;
+  grey: GreyHealth;
   attackRange: number;
   attackSpeed: number;
   attackDamage: number;
@@ -40,6 +43,7 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
   const baseStats: Stats = {
     maxHp: c.maxHp,
     hpRegen: c.hpRegen,
+    greyFraction: c.greyFraction,
     moveSpeed: c.moveSpeed,
     attackDamage: c.attackDamage,
     attackSpeed: c.attackSpeed,
@@ -61,6 +65,8 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     baseStats,
     maxHp: c.maxHp,
     hpRegen: c.hpRegen,
+    greyFraction: c.greyFraction,
+    grey: emptyGrey(),
     attackRange: c.attackRange,
     attackSpeed: c.attackSpeed,
     attackDamage: c.attackDamage,

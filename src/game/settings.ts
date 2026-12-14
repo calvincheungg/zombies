@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   hoverHighlight: true,
   cursorSize: 'medium',
   noCooldowns: false,
-  invulnerable: true,
+  invulnerable: false,
 };
 
 export const CURSOR_PX: Readonly<Record<CursorSize, number>> = {

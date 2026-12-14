@@ -3,6 +3,7 @@ import type { Enemy } from '../entities/Enemy';
 import { angleOf, distance, sub, vec2 } from '../math/vec2';
 import type { World } from '../World';
 import { resolveStatic } from './CollisionSystem';
+import { damagePlayer } from './HealthSystem';
 import { issueMove, stopUnit, updateMovement } from './MovementSystem';
 
 /** Gap between two circles' edges. */
@@ -59,7 +60,7 @@ function updateZombie(world: World, e: Enemy, dt: number): void {
     b.windup -= dt;
     if (b.windup <= 1e-9) {
       b.windup = null;
-      if (edgeGap(e, p) <= z.meleeRange + z.whiffSlack) hitPlayer(world, z.damage);
+      if (edgeGap(e, p) <= z.meleeRange + z.whiffSlack) damagePlayer(world, z.damage);
       else world.events.push({ type: 'zombieWhiff', id: e.id });
     }
     return;
@@ -84,18 +85,6 @@ function updateZombie(world: World, e: Enemy, dt: number): void {
     b.repathIn = z.repathSec;
   }
   updateMovement(e, dt, world.statics);
-}
-
-function hitPlayer(world: World, amount: number): void {
-  const p = world.player;
-  const dealt = world.rules.invulnerable ? 0 : amount;
-  p.hp = Math.max(0, p.hp - dealt);
-  world.events.push({ type: 'playerHit', amount: dealt });
-  if (p.hp <= 0) {
-    // Practice: respawn on the spot with full health.
-    p.hp = p.maxHp;
-    world.events.push({ type: 'playerDied' });
-  }
 }
 
 /**

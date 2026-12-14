@@ -22,8 +22,10 @@ export const CONFIG = {
     radius: 40,
     spawn: { x: 0, y: 0 },
     maxHp: 600,
-    /** Health per second. */
-    hpRegen: 1,
+    /** Health per second. Zero by default: health comes back through grey health and upgrades. */
+    hpRegen: 0,
+    /** Share of damage taken that becomes recoverable grey health. */
+    greyFraction: 0.6,
     startingGold: 0,
     /** Basic attack (shotgun). Range is measured to the target's edge, as in League. */
     attackRange: 500,
@@ -57,12 +59,24 @@ export const CONFIG = {
       windupSec: 0.45,
       /** Extra reach checked when the swing lands, so a dodge has to be a real step. */
       whiffSlack: 15,
-      attackCooldownSec: 1.3,
-      damage: 35,
+      attackCooldownSec: 1.1,
+      /** Hits hard: about 10 hits from full. Expect to get hit, and win it back with kills. */
+      damage: 60,
       repathSec: 0.5,
       corpseSec: 1.6,
       gold: 15,
     },
+  },
+
+  greyHealth: {
+    /** Seconds after the last hit to recover grey health. */
+    windowSec: 4,
+    /** Kills that recover all the grey gained in a window. */
+    killsToRecover: 3,
+    /** Each kill adds this much time to the window (up to windowSec). */
+    killExtendSec: 1,
+    /** Once the window expires, the grey drains away over this long. */
+    drainSec: 0.6,
   },
 
   practice: {

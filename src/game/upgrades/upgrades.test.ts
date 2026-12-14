@@ -7,7 +7,7 @@ import { effectiveCooldown } from '../systems/cooldowns';
 import { findUpgrade, upgradeCost, UPGRADES } from './catalog';
 import { buyUpgrade } from './upgrades';
 
-const base: Stats = { maxHp: 100, hpRegen: 1, moveSpeed: 300, attackDamage: 50, attackSpeed: 1, attackRange: 500 };
+const base: Stats = { maxHp: 100, hpRegen: 1, greyFraction: 0.5, moveSpeed: 300, attackDamage: 50, attackSpeed: 1, attackRange: 500 };
 
 describe('computeStats', () => {
   it('adds flat bonuses before percentage bonuses', () => {

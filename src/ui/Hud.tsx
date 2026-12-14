@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useGameStore, useSettingsStore } from '../state/store';
+import { HealthBar } from './HealthBar';
 import { OptionsMenu } from './OptionsMenu';
 import { PracticeTool } from './PracticeTool';
 import { Shop } from './Shop';
@@ -7,8 +8,6 @@ import { Shop } from './Shop';
 export function Hud() {
   const cameraLocked = useGameStore((s) => s.cameraLocked);
   const api = useGameStore((s) => s.api);
-  const hp = useGameStore((s) => s.hp);
-  const maxHp = useGameStore((s) => s.maxHp);
   const gold = useGameStore((s) => s.gold);
   const [shopOpen, setShopOpen] = useState(false);
   const closeShop = useCallback(() => setShopOpen(false), []);
@@ -83,10 +82,7 @@ export function Hud() {
       </button>
       <Shop open={shopOpen} onClose={closeShop} />
 
-      <div className="hp-frame">
-        <div className="hp-fill" style={{ width: `${(100 * hp) / Math.max(1, maxHp)}%` }} />
-        <div className="hp-text">{Math.ceil(hp)} / {maxHp}</div>
-      </div>
+      <HealthBar />
 
       <OptionsMenu open={optionsOpen} onClose={closeOptions} />
     </div>

@@ -71,6 +71,16 @@ export const UPGRADES: readonly UpgradeDef[] = [
     perLevel: [{ stat: 'hpRegen', flat: 3 }],
   },
   {
+    id: 'bloodRite',
+    name: 'Blood Rite',
+    flavor: 'What the dead take, the hunt returns.',
+    category: 'defense',
+    maxLevel: 3,
+    baseCost: 160,
+    costPerLevel: 90,
+    perLevel: [{ stat: 'greyFraction', flat: 0.1 }],
+  },
+  {
     id: 'gravewalkerBoots',
     name: 'Gravewalker Boots',
     flavor: 'Soles that never sink in the grave-mud.',

@@ -30,7 +30,7 @@ import { Rng } from './rng';
 import { CURSOR_PX, type GameSettings } from './settings';
 import { blockPlayerByUnits, updateEnemies } from './systems/AISystem';
 import { cancelAttack, findAutoTarget, orderAttack, updatePlayerAttack } from './systems/AttackSystem';
-import { updatePlayerRegen } from './systems/HealthSystem';
+import { emptyGrey, updatePlayerHealth } from './systems/HealthSystem';
 import { issueMove, stopUnit, updatePlayerMovement } from './systems/MovementSystem';
 import { buyUpgrade, refreshPlayerStats } from './upgrades/upgrades';
 import { createWorld, findEnemy, spawnEnemy, type World } from './World';
@@ -228,6 +228,7 @@ export class Game implements GameApi {
         break;
       case 'resetPlayer':
         w.player.hp = w.player.maxHp;
+        w.player.grey = emptyGrey();
         break;
       case 'grantGold':
         w.player.gold += P.goldGrant;
@@ -274,7 +275,7 @@ export class Game implements GameApi {
     updatePlayerMovement(w.player, TICK_SEC, w.statics);
     blockPlayerByUnits(w);
     updateEnemies(w, TICK_SEC);
-    updatePlayerRegen(w.player, TICK_SEC);
+    updatePlayerHealth(w.player, TICK_SEC);
   }
 
   private applyCommand(cmd: GameCommand): void {
@@ -392,6 +393,7 @@ export class Game implements GameApi {
         case 'zombieWhiff':
         case 'playerDied':
         case 'goldGained':
+        case 'greyRecovered':
           break;
         default:
           assertNever(ev);
@@ -457,6 +459,8 @@ export class Game implements GameApi {
       state.cameraLocked !== this.cameraCtl.locked ||
       state.debugVisible !== this.debugVisible ||
       state.hp !== p.hp ||
+      state.grey.hp !== p.grey.hp ||
+      state.grey.timer !== p.grey.timer ||
       state.maxHp !== p.maxHp ||
       state.gold !== p.gold ||
       state.upgrades !== this.publishedUpgradesKey ||
@@ -468,11 +472,20 @@ export class Game implements GameApi {
         debugVisible: this.debugVisible,
         hp: p.hp,
         maxHp: p.maxHp,
+        grey: {
+          hp: p.grey.hp,
+          timer: p.grey.timer,
+          windowSec: CONFIG.greyHealth.windowSec,
+          kills: p.grey.kills,
+          killsNeeded: CONFIG.greyHealth.killsToRecover,
+          draining: p.grey.draining,
+        },
         gold: p.gold,
         upgrades: this.publishedUpgradesKey,
         stats: {
           maxHp: p.maxHp,
           hpRegen: p.hpRegen,
+          greyFraction: p.greyFraction,
           moveSpeed: p.moveSpeed,
           attackDamage: p.attackDamage,
           attackSpeed: p.attackSpeed,
