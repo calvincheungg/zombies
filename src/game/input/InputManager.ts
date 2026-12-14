@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { CameraInput } from '../camera/CameraController';
-import type { EntityId, GameCommand, UiCommand } from '../commands';
+import type { AbilitySlot, EntityId, GameCommand, UiCommand } from '../commands';
 import { CONFIG, RENDER_SCALE } from '../config';
 import { distance, vec2, ZERO, type Vec2 } from '../math/vec2';
 
@@ -213,6 +213,11 @@ export class InputManager {
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     this.keys.add(e.code);
     if (e.repeat) return;
+    const slot = abilityForKey(e.code, this.wasd);
+    if (slot) {
+      this.sink.command({ type: 'cast', slot, target: this.cursorGround() });
+      return;
+    }
     switch (e.code) {
       case 'KeyS':
         if (!this.wasd) this.sink.command({ type: 'stop' });
@@ -292,3 +297,22 @@ export class InputManager {
     this.cleanups.push(() => target.removeEventListener(type, h, options));
   }
 }
+
+/**
+ * Ability keys. Click mode uses Q W E R. In WASD mode W is taken by movement,
+ * so the W ability moves to F (Q, E and R stay put).
+ */
+export const ABILITY_KEYS: Readonly<Record<'click' | 'wasd', Readonly<Record<AbilitySlot, string>>>> = {
+  click: { Q: 'KeyQ', W: 'KeyW', E: 'KeyE', R: 'KeyR' },
+  wasd: { Q: 'KeyQ', W: 'KeyF', E: 'KeyE', R: 'KeyR' },
+};
+
+export function abilityForKey(code: string, wasd: boolean): AbilitySlot | null {
+  const keys = ABILITY_KEYS[wasd ? 'wasd' : 'click'];
+  for (const slot of ['Q', 'W', 'E', 'R'] as const) if (keys[slot] === code) return slot;
+  return null;
+}
+
+/** Display label for an ability's key ("KeyF" → "F"). */
+export const abilityKeyLabel = (slot: AbilitySlot, wasd: boolean): string =>
+  ABILITY_KEYS[wasd ? 'wasd' : 'click'][slot].replace('Key', '');

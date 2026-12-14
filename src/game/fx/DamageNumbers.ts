@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type NumberKind = 'damage' | 'crit' | 'playerHurt' | 'heal' | 'gold' | 'dodge';
+export type NumberKind = 'damage' | 'crit' | 'playerHurt' | 'heal' | 'gold' | 'dodge' | 'burn';
 
 interface FloatingNumber {
   readonly el: HTMLDivElement;
@@ -19,6 +19,7 @@ const LIFE: Readonly<Record<NumberKind, number>> = {
   heal: 1.0,
   gold: 1.1,
   dodge: 0.8,
+  burn: 0.6,
 };
 const POOL_SIZE = 96;
 

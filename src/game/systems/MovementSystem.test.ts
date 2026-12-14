@@ -11,6 +11,7 @@ const bounds: Bounds = { minX: -1000, minY: -1000, maxX: 1000, maxY: 1000 };
 const makeWorld = (obstacles: Obstacle[] = []): StaticWorld => ({
   bounds,
   obstacles,
+  projectileBlockers: obstacles,
   grid: NavGrid.fromObstacles(bounds, 25, obstacles, 44),
 });
 

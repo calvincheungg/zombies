@@ -78,7 +78,7 @@ export function updateMovement(unit: MobileUnit, dtSec: number, world: StaticWor
  * directly and overrides any click path; walls slide via push-out.
  */
 export function updatePlayerMovement(p: Player, dtSec: number, world: StaticWorld): void {
-  if (p.attack.windup !== null) {
+  if (p.attack.windup !== null || p.casting !== null) {
     p.prevPos = p.pos;
     return;
   }

@@ -20,6 +20,16 @@ export interface WeaponUi {
   reloadFrac: number | null;
 }
 
+export interface AbilityUi {
+  /** 'Q' | 'W' | 'E' | 'R', or 'Roll'. */
+  slot: string;
+  name: string;
+  /** Cooldown seconds left (0 = ready) and the full cooldown. */
+  remaining: number;
+  total: number;
+  description: string;
+}
+
 export interface DebugInfo {
   fps: number;
   tick: number;
@@ -48,6 +58,7 @@ export interface GameUiState {
   /** Upgrade levels as JSON (id → level), so the store can compare snapshots cheaply. */
   upgrades: string;
   stats: Stats;
+  abilities: AbilityUi[];
   debug: DebugInfo;
   api: GameApi | null;
 }
@@ -63,6 +74,7 @@ export const useGameStore = create<GameUiState>()(() => ({
   gold: 0,
   upgrades: '{}',
   stats: Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Stats,
+  abilities: [],
   debug: {
     fps: 0,
     tick: 0,

@@ -140,6 +140,94 @@ export class Sfx {
     this.click(t + 0.012, 420, 0.6, 0.06);
   }
 
+  /** Q: a heavier, drier boom than a normal shot, with the slug's whistle. */
+  slugFire(): void {
+    const ctx = this.ready('weapon');
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.tone(t, 'sine', 70, 22, 0.6, 1.2, 1.1);
+    this.tone(t, 'triangle', 220, 50, 0.12, 0.5, 0.3, true);
+    this.noiseBurst(t, 0.5, 0.8, (f) => {
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(2600, t);
+      f.frequency.exponentialRampToValueAtTime(160, t + 0.45);
+    });
+    this.tone(t + 0.02, 'sine', 2400, 900, 0.35, 0.05, 0.4);
+  }
+
+  /** A blast: Q's flare is `small`, the R mine is the big one. */
+  explosion(big: boolean): void {
+    const ctx = this.ready('weapon');
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const k = big ? 1 : 0.6;
+    this.tone(t, 'sine', big ? 60 : 90, 20, big ? 0.9 : 0.5, 1.1 * k, big ? 1.6 : 0.9);
+    this.tone(t, 'triangle', 140, 35, 0.25, 0.5 * k, 0.6, true);
+    this.noiseBurst(t, big ? 1.6 : 0.8, 1.0 * k, (f) => {
+      f.type = 'lowpass';
+      f.Q.value = 0.7;
+      f.frequency.setValueAtTime(big ? 4000 : 3000, t);
+      f.frequency.exponentialRampToValueAtTime(120, t + (big ? 1.4 : 0.7));
+    });
+    if (big) {
+      // Debris pattering down.
+      for (let i = 0; i < 6; i++) this.tink(t + 0.35 + i * 0.09 + Math.random() * 0.05, 900 + Math.random() * 1400, 0.03);
+    }
+  }
+
+  /** W: a canister popping and a long hiss of smoke. */
+  smoke(): void {
+    const ctx = this.ready('weapon');
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.click(t, 700, 0.4, 0.05);
+    this.noiseBurst(t + 0.03, 1.6, 0.3, (f) => {
+      f.type = 'highpass';
+      f.frequency.setValueAtTime(2500, t);
+      f.frequency.exponentialRampToValueAtTime(900, t + 1.5);
+    });
+  }
+
+  /** E: a sharp whoosh, then a shell clicking into the breech. */
+  dash(): void {
+    const ctx = this.ready('movement');
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.noiseBurst(t, 0.18, 0.4, (f) => {
+      f.type = 'bandpass';
+      f.Q.value = 1.5;
+      f.frequency.setValueAtTime(900, t);
+      f.frequency.exponentialRampToValueAtTime(3000, t + 0.08);
+      f.frequency.exponentialRampToValueAtTime(700, t + 0.18);
+    });
+    if (this.ready('weapon')) this.click(t + 0.12, 650, 0.45, 0.05);
+  }
+
+  /** R: the charge leaving the hand. */
+  throwCharge(): void {
+    const ctx = this.ready('weapon');
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.noiseBurst(t, 0.3, 0.25, (f) => {
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(400, t);
+      f.frequency.exponentialRampToValueAtTime(1200, t + 0.25);
+    });
+  }
+
+  /** R: the charge thudding down and its fuse hissing. */
+  mineLanded(): void {
+    const ctx = this.ready('weapon');
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.click(t, 260, 0.6, 0.08);
+    this.tink(t + 0.02, 1500, 0.06);
+    this.noiseBurst(t + 0.05, 0.25, 0.18, (f) => {
+      f.type = 'highpass';
+      f.frequency.value = 4000;
+    });
+  }
+
   dispose(): void {
     void this.ctx?.close();
     this.ctx = null;

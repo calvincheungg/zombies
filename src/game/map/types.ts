@@ -7,10 +7,14 @@ export interface Bounds {
   readonly maxY: number;
 }
 
-/** Static collision shapes. Rects are axis-aligned. */
+/**
+ * Static collision shapes. Rects are axis-aligned. Every obstacle blocks
+ * walking; only major ones (buildings) stop shots and projectiles. Small
+ * props like trees and tombstones set `projectilesPass`.
+ */
 export type Obstacle =
-  | { readonly kind: 'circle'; readonly center: Vec2; readonly radius: number }
-  | { readonly kind: 'rect'; readonly min: Vec2; readonly max: Vec2 };
+  | { readonly kind: 'circle'; readonly center: Vec2; readonly radius: number; readonly projectilesPass?: boolean }
+  | { readonly kind: 'rect'; readonly min: Vec2; readonly max: Vec2; readonly projectilesPass?: boolean };
 
 export type PropKind = 'tombstone' | 'tree' | 'mausoleum' | 'statue' | 'brazier';
 

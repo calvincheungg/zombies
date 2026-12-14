@@ -4,7 +4,7 @@ import { distance, vec2 } from '../math/vec2';
 import { runTicks, testWorld } from '../testing/fixtures';
 import { spawnEnemy, type World } from '../World';
 import { updateEnemies } from './AISystem';
-import { applyShotImpact, orderAttack, startReload, updatePlayerAttack, updateReload } from './AttackSystem';
+import { applyShotImpact, orderAttack, startReload, updatePlayerAttack, updateReload, windupTime } from './AttackSystem';
 import { damagePlayer } from './HealthSystem';
 import { updatePlayerMovement } from './MovementSystem';
 import { canRoll, tryRoll, updateRoll } from './RollSystem';
@@ -29,7 +29,7 @@ describe('shotgun shells and reload', () => {
     orderAttack(w.player, d.id);
     const period = 1 / w.player.attackSpeed;
     // Two shots take one attack period plus a windup.
-    runTicks(w, Math.ceil((period * 1.4) * 30), fullTick(w));
+    runTicks(w, Math.ceil((period + windupTime(w.player)) * 30) + 2, fullTick(w));
     expect(shots(w)).toBe(2);
     expect(w.player.weapon.shells).toBe(0);
     expect(w.player.weapon.reloading).not.toBeNull();

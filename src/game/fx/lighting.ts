@@ -43,6 +43,48 @@ export function createSceneLighting(scene: THREE.Scene): SceneLighting {
   };
 }
 
+/**
+ * A warm additive glow disk on the ground (a child of `parent`). It reads as
+ * lantern light pooling at the player's feet and keeps them visible in a horde.
+ * `flicker` scales its opacity each frame.
+ */
+export class GroundHalo {
+  readonly mesh: THREE.Mesh;
+  private readonly material: THREE.MeshBasicMaterial;
+
+  constructor(parent: THREE.Object3D, color: number, radiusWorld: number, private readonly opacity: number) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d') as CanvasRenderingContext2D;
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    this.material = new THREE.MeshBasicMaterial({
+      map: tex,
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
+    this.mesh.rotation.x = -Math.PI / 2;
+    this.mesh.position.y = 0.02;
+    this.mesh.scale.setScalar(radiusWorld * RENDER_SCALE);
+    this.mesh.renderOrder = -1;
+    parent.add(this.mesh);
+  }
+
+  update(flicker: number): void {
+    this.material.opacity = this.opacity * flicker;
+  }
+}
+
 /** A warm point light whose intensity flickers like a flame. */
 export class FlickerLight {
   readonly light: THREE.PointLight;
@@ -68,5 +110,10 @@ export class FlickerLight {
       0.3 * Math.sin(timeSec * 13.7 + b) +
       0.2 * Math.sin(timeSec * 23.3 + c);
     this.light.intensity = this.baseIntensity * (1 + this.amount * n);
+  }
+
+  /** Current intensity relative to the base, around 1. */
+  get level(): number {
+    return this.light.intensity / this.baseIntensity;
   }
 }

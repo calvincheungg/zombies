@@ -1,13 +1,14 @@
+import type { PropKind } from './map/types';
 /**
  * Every tunable number lives here. Gameplay values are in League-style world
  * units (1 unit ≈ 1 LoL unit); `world.renderScale` converts them to Three.js units.
  */
 export const CONFIG = {
   sim: {
-    /** Fixed simulation rate, like a League server tick. */
-    tickHz: 30,
+    /** Fixed simulation rate. 60 Hz (League runs 30) halves input latency for snappier control. */
+    tickHz: 60,
     /** Cap on catch-up ticks per frame; the rest is dropped to avoid a spiral of death. */
-    maxStepsPerFrame: 5,
+    maxStepsPerFrame: 8,
   },
 
   world: {
@@ -31,8 +32,13 @@ export const CONFIG = {
     attackRange: 400,
     /** Attacks per second: the time between shots is 1 / attackSpeed. */
     attackSpeed: 0.75,
-    /** Share of the attack period spent winding up. Moving during windup cancels the shot. */
-    windupFraction: 0.25,
+    /**
+     * Share of the attack period spent winding up (0.75 attacks/s gives a
+     * 0.16 s windup, so a click fires almost at once). Moving during windup
+     * cancels the shot and refunds it; moving after the shot cancels the
+     * follow-through animation for free.
+     */
+    windupFraction: 0.12,
     attackDamage: 60,
     /** Pellets per shot. A stat, so upgrades can add more. */
     pellets: 4,
@@ -54,10 +60,90 @@ export const CONFIG = {
     durationSec: 0.32,
     /** Invincible for this long from the start of the roll. */
     iframeSec: 0.32,
-    cooldownSec: 2,
+    cooldownSec: 4,
+  },
+
+  /**
+   * The shotgunner's abilities. Damage is `base + adRatio × attack damage`.
+   * Cooldowns pass through effectiveCooldown, so the practice toggle zeroes them.
+   */
+  abilities: {
+    /** Q: a slug skillshot that bursts into a cone of flame behind whatever it hits. */
+    Q: {
+      cooldownSec: 10,
+      castTimeSec: 0.12,
+      range: 850,
+      speed: 1500,
+      /** Collision radius of the slug. */
+      width: 28,
+      impactBase: 90,
+      impactAdRatio: 1.3,
+      flareBase: 55,
+      flareAdRatio: 0.9,
+      flareLength: 320,
+      flareAngleDeg: 70,
+      /** The slug hits like a truck: knockback and stun on the target struck. */
+      impactKnockback: 110,
+      impactStunSec: 0.5,
+      /** The kick shoves the player backwards. */
+      selfKnockback: 110,
+      selfKnockbackSec: 0.14,
+    },
+    /** W: a smoke cloud that slows and blinds enemies inside. */
+    W: {
+      cooldownSec: 16,
+      castTimeSec: 0,
+      range: 650,
+      radius: 270,
+      durationSec: 4.5,
+      /** Move speed lost inside (0.45 = 45% slower). */
+      slow: 0.45,
+      /** Slow and blind linger this long after leaving the cloud. */
+      lingerSec: 0.6,
+      /** Blinded zombies that can't see the player wander within this radius. */
+      wanderRadius: 260,
+    },
+    /** E: a quick dash toward the cursor that loads one shell. */
+    E: {
+      cooldownSec: 8,
+      castTimeSec: 0,
+      distance: 260,
+      durationSec: 0.15,
+    },
+    /** R: a shaped mine charge thrown at the cursor: a blast, then burning ground. */
+    R: {
+      cooldownSec: 45,
+      castTimeSec: 0.2,
+      range: 750,
+      flightSec: 0.55,
+      /** Delay between landing and detonating. */
+      fuseSec: 0.25,
+      blastRadius: 260,
+      blastBase: 160,
+      blastAdRatio: 1.0,
+      blastKnockback: 220,
+      blastStunSec: 0.6,
+      fireRadius: 230,
+      fireDurationSec: 5,
+      /** Burning damage per second while burning. Standing in the fire keeps re-igniting. */
+      burnDpsBase: 22,
+      burnDpsAdRatio: 0.25,
+      /** Burning continues this long after leaving the fire. */
+      burnAfterSec: 2.5,
+      /** Burn damage is applied (and shown) in pulses this far apart. */
+      burnPulseSec: 0.5,
+    },
   },
 
   /** The double-barrelled shotgun. */
+  projectiles: {
+    /**
+     * Props that stop shotgun pellets and ability projectiles. Everything
+     * else (trees, tombstones, statues, braziers) still blocks walking, but
+     * shots fly straight through.
+     */
+    blockedBy: ['mausoleum'] as readonly PropKind[],
+  },
   weapon: {
     /** Shells per reload (two barrels). */
     shells: 2,
@@ -129,9 +215,9 @@ export const CONFIG = {
 
   input: {
     /** While right-click is held, re-issue a move toward the cursor this often. */
-    holdRepathIntervalMs: 90,
+    holdRepathIntervalMs: 40,
     /** Skip a held-repath if the cursor's ground point moved less than this. */
-    minRepathDistance: 6,
+    minRepathDistance: 4,
     /** How long a command waits in the buffer while the player can't act. */
     bufferWindowMs: 250,
     edgePanMarginPx: 16,
@@ -139,12 +225,22 @@ export const CONFIG = {
     attackMoveClickRadius: 260,
   },
 
+  render: {
+    /**
+     * Turning is instant in the simulation; models swing to the new facing
+     * with this exponential rate (per second) so turns read smoothly.
+     * 35 ≈ 90% of the way in 65 ms.
+     */
+    playerTurnRate: 35,
+    enemyTurnRate: 14,
+  },
+
   camera: {
     fovDeg: 38,
     /** Angle of the view above the ground plane. */
     pitchDeg: 56,
     /** Fixed distance from the focus point to the camera, in world units. There is no zoom. */
-    distance: 2000,
+    distance: 2500,
     /** Edge/arrow-key pan speed in world units per second. */
     panSpeed: 2200,
     startLocked: true,
@@ -178,11 +274,21 @@ export const CONFIG = {
     /** Half-size of the moon's shadow frustum around the camera focus, render units. */
     moonShadowExtent: 14,
     lantern: {
-      /** Light radius in world units. */
-      radius: 300,
+      /** Warm candle-orange. */
+      color: 0xff8a2e,
+      /** The lantern itself: close to the body, so kept moderate or it blows out the model. */
+      radius: 360,
       intensity: 9,
-      decay: 1.4,
-      flickerAmount: 0.12,
+      decay: 1.3,
+      flickerAmount: 0.1,
+      /** A wide warm glow held above the player that lights the ground around them. */
+      auraHeight: 3.4,
+      auraRadius: 820,
+      auraIntensity: 34,
+      auraDecay: 1.0,
+      /** Soft warm glow painted on the ground around the player, so they're easy to find in a crowd. */
+      haloRadius: 340,
+      haloOpacity: 0.32,
     },
     brazier: {
       radius: 480,

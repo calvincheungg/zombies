@@ -59,14 +59,19 @@ export function updateReload(world: World, dt: number): void {
  */
 export function applyShotImpact(e: Enemy, from: Vec2, pelletShare = 1): void {
   const W = CONFIG.weapon;
-  e.stun = Math.max(e.stun, W.stunSec);
+  applyKnockback(e, from, W.knockback * (0.5 + 0.5 * Math.min(1, pelletShare)), W.knockbackSec, W.stunSec);
+}
+
+/** Stuns `e` (interrupting a swing) and shoves it `distance` away from `from` over `durSec`. */
+export function applyKnockback(e: Enemy, from: Vec2, distance: number, durSec: number, stunSec: number): void {
+  e.stun = Math.max(e.stun, stunSec);
   e.brain.windup = null;
-  if (CONFIG.enemies[e.archetype].knockbackImmune) return;
+  if (CONFIG.enemies[e.archetype].knockbackImmune || distance <= 0) return;
   const dx = e.pos.x - from.x;
   const dy = e.pos.y - from.y;
   const d = Math.hypot(dx, dy) || 1;
-  const speed = (W.knockback * (0.5 + 0.5 * Math.min(1, pelletShare))) / W.knockbackSec;
-  e.knock = { vx: (dx / d) * speed, vy: (dy / d) * speed, t: W.knockbackSec };
+  const speed = distance / durSec;
+  e.knock = { vx: (dx / d) * speed, vy: (dy / d) * speed, t: durSec };
   stopUnit(e);
 }
 
@@ -125,10 +130,10 @@ export function orderAttackMove(world: World, dest: Vec2): void {
 }
 
 /** Applies damage and reports it. Returns true if the enemy died. */
-export function damageEnemy(world: World, e: Enemy, amount: number, crit = false, pellets = 1): boolean {
+export function damageEnemy(world: World, e: Enemy, amount: number, crit = false, pellets = 1, dot = false): boolean {
   if (!e.alive) return false;
   e.hp = Math.max(0, e.hp - amount);
-  e.lastDamagedTick = world.tick;
+  e.sinceDamaged = 0;
   const killed = e.hp <= 0;
   if (killed) {
     e.alive = false;
@@ -141,7 +146,7 @@ export function damageEnemy(world: World, e: Enemy, amount: number, crit = false
       world.events.push({ type: 'goldGained', amount: bounty, at: e.pos });
     }
   }
-  world.events.push({ type: 'damage', targetId: e.id, amount, killed, crit, pellets });
+  world.events.push({ type: 'damage', targetId: e.id, amount, killed, crit, pellets, dot });
   return killed;
 }
 
@@ -161,7 +166,7 @@ export function fireShot(world: World, aim: number): void {
     (CONFIG.weapon.spreadDeg * Math.PI) / 180,
     p.attackRange + CONFIG.weapon.pelletTravelBonus,
     living,
-    world.statics.obstacles,
+    world.statics.projectileBlockers,
     world.rng,
   );
   world.events.push({ type: 'shot', from: p.pos, pellets: results.map((r) => ({ end: r.end, hit: r.hitId !== null })) });

@@ -20,7 +20,7 @@ import { CooldownRing } from './fx/CooldownRing';
 import { RangeIndicator } from './fx/RangeIndicator';
 import { DamageNumbers } from './fx/DamageNumbers';
 import { cursorCss, type CursorKind } from './fx/cursors';
-import { createSceneLighting, FlickerLight, type SceneLighting } from './fx/lighting';
+import { createSceneLighting, FlickerLight, GroundHalo, type SceneLighting } from './fx/lighting';
 import { PathDebugLine } from './fx/PathDebug';
 import { ShotFx } from './fx/ShotFx';
 import { TargetReticle } from './fx/TargetReticle';
@@ -44,6 +44,12 @@ import {
   updateReload,
 } from './systems/AttackSystem';
 import { canRoll, tryRoll, updateRoll } from './systems/RollSystem';
+import { beginCast, canCast, updateAbilities, updateDash } from './systems/AbilitySystem';
+import { updateAreas } from './systems/AreaSystem';
+import { updateProjectiles } from './systems/ProjectileSystem';
+import { AbilityFx } from './fx/AbilityFx';
+import { ABILITY_SLOTS, SHOTGUNNER_KIT } from './abilities';
+import type { AbilitySlot } from './commands';
 import { emptyGrey, updatePlayerHealth } from './systems/HealthSystem';
 import { issueMove, stopUnit, updatePlayerMovement } from './systems/MovementSystem';
 import { buyUpgrade, currentStats, refreshPlayerStats } from './upgrades/upgrades';
@@ -66,6 +72,7 @@ export class Game implements GameApi {
   private readonly playerView: PlayerView;
   private readonly enemyViews = new Map<EntityId, EnemyView>();
   private readonly lantern: FlickerLight;
+  private readonly halo: GroundHalo;
   private readonly flickers: FlickerLight[] = [];
   private readonly lighting: SceneLighting;
   private readonly clickMarkers: ClickMarkerPool;
@@ -77,6 +84,9 @@ export class Game implements GameApi {
   private readonly sfx: Sfx;
   /** Rolls get their own buffer so a move clicked in the same tick can't swallow them. */
   private readonly rollBuffer = new CommandBuffer<{ target: Vec2 | null }>(Math.round(CONFIG.input.bufferWindowMs / TICK_MS));
+  /** Abilities too: pressing Q mid-windup or just before it's ready still casts. */
+  private readonly castBuffer = new CommandBuffer<{ slot: AbilitySlot; target: Vec2 | null }>(Math.round(CONFIG.input.bufferWindowMs / TICK_MS));
+  private readonly abilityFx: AbilityFx;
   private showRangeHeld = false;
   private readonly unlockAudio = (): void => this.sfx.unlock();
   private readonly pathDebug: PathDebugLine;
@@ -98,6 +108,7 @@ export class Game implements GameApi {
   /** Gold spent on upgrades, refunded by the practice tool's reset. */
   private spentGold = 0;
   private publishedUpgradesKey = '{}';
+  private publishedAbilitiesKey = '';
 
   constructor(
     private readonly container: HTMLElement,
@@ -128,8 +139,13 @@ export class Game implements GameApi {
     this.playerView = new PlayerView(this.world.player);
     this.scene.add(this.playerView.root);
     const L = CONFIG.lighting.lantern;
-    this.lantern = new FlickerLight(PALETTE.flame, L.intensity, L.radius, L.decay, L.flickerAmount, 99);
+    this.lantern = new FlickerLight(L.color, L.intensity, L.radius, L.decay, L.flickerAmount, 99);
     this.playerView.lanternAnchor.add(this.lantern.light);
+    const aura = new FlickerLight(L.color, L.auraIntensity, L.auraRadius, L.auraDecay, L.flickerAmount * 0.6, 98);
+    aura.light.position.y = L.auraHeight;
+    this.playerView.root.add(aura.light);
+    this.flickers.push(aura);
+    this.halo = new GroundHalo(this.playerView.root, L.color, L.haloRadius, L.haloOpacity);
     this.flickers.push(this.lantern);
 
     this.clickMarkers = new ClickMarkerPool(this.scene);
@@ -138,6 +154,7 @@ export class Game implements GameApi {
     this.numbers = new DamageNumbers(container);
     this.rangeRing = new RangeIndicator(this.scene);
     this.cooldownRing = new CooldownRing(this.scene);
+    this.abilityFx = new AbilityFx(this.scene);
     this.sfx = new Sfx(volumesOf(this.settings));
     // Browsers only allow audio to start from a user gesture.
     window.addEventListener('pointerdown', this.unlockAudio);
@@ -292,7 +309,7 @@ export class Game implements GameApi {
     this.showRangeHeld = frame.showRange;
   }
 
-  /** One fixed 30 Hz simulation step. */
+  /** One fixed simulation step (CONFIG.sim.tickHz). */
   private tick(): void {
     const w = this.world;
     w.tick++;
@@ -302,23 +319,32 @@ export class Game implements GameApi {
     for (const cmd of this.pending) {
       if (cmd.type === 'moveDir' || cmd.type === 'buyUpgrade') this.applyCommand(cmd);
       else if (cmd.type === 'roll') this.rollBuffer.push({ target: cmd.target }, w.tick);
+      else if (cmd.type === 'cast') this.castBuffer.push({ slot: cmd.slot, target: cmd.target }, w.tick);
       else this.buffer.push(cmd, w.tick);
     }
     this.pending.length = 0;
     // A roll pressed just before its cooldown ends still comes out (input buffering).
-    const roll = this.rollBuffer.take(w.tick, canRoll(w.player));
+    const p = w.player;
+    const roll = this.rollBuffer.take(w.tick, canRoll(p) && p.dash === null && p.casting === null);
     if (roll) tryRoll(w, roll.target);
-    const cmd = this.buffer.take(w.tick, canAct(w.player));
+    const pendingCast = this.castBuffer.peek();
+    const cast = this.castBuffer.take(w.tick, pendingCast !== null && canCast(p, pendingCast.slot));
+    if (cast) beginCast(w, cast.slot, cast.target);
+    const cmd = this.buffer.take(w.tick, canAct(p));
     if (cmd) this.applyCommand(cmd);
 
+    updateAbilities(w, TICK_SEC);
     const rolling = updateRoll(w, TICK_SEC);
+    const dashing = !rolling && updateDash(w, TICK_SEC);
     updateReload(w, TICK_SEC);
-    if (!rolling) {
+    if (!rolling && !dashing) {
       updatePlayerAttack(w, TICK_SEC);
       updatePlayerMovement(w.player, TICK_SEC, w.statics);
       // Rolling passes through units; walking doesn't.
       blockPlayerByUnits(w);
     }
+    updateProjectiles(w, TICK_SEC);
+    updateAreas(w, TICK_SEC);
     updateEnemies(w, TICK_SEC);
     updatePlayerHealth(w.player, TICK_SEC);
   }
@@ -360,8 +386,8 @@ export class Game implements GameApi {
       case 'roll':
         tryRoll(this.world, cmd.target);
         break;
-      // Abilities arrive in a later phase.
       case 'cast':
+        beginCast(this.world, cmd.slot, cmd.target);
         break;
       default:
         assertNever(cmd);
@@ -375,11 +401,13 @@ export class Game implements GameApi {
 
     this.syncEnemyViews(alpha, dtSec);
     this.playerView.sync(player, alpha, dtSec);
+    this.abilityFx.sync(w.projectiles, w.areas, alpha, dtSec);
     this.consumeEvents();
 
     this.cameraCtl.update(dtSec, this.playerView.renderPos, this.cameraInput);
     this.lighting.follow(this.cameraCtl.focusRender);
     for (const f of this.flickers) f.update(this.timeSec);
+    this.halo.update(this.lantern.level);
     this.clickMarkers.update(dtSec);
     this.numbers.update(dtSec, this.cameraCtl.camera, this.container.clientWidth, this.container.clientHeight);
     this.shotFx.update(dtSec);
@@ -449,7 +477,8 @@ export class Game implements GameApi {
           view?.onHit();
           if (view && this.settings.showDamageNumbers) {
             const crit = ev.crit && this.settings.showCrits;
-            this.numbers.spawn(crit ? 'crit' : 'damage', `${Math.round(ev.amount)}${crit ? '!' : ''}`, view.numberAnchor(this.tmpA));
+            const kind = ev.dot ? 'burn' : crit ? 'crit' : 'damage';
+            this.numbers.spawn(kind, `${Math.round(ev.amount)}${crit ? '!' : ''}`, view.numberAnchor(this.tmpA));
           }
           break;
         }
@@ -479,6 +508,25 @@ export class Game implements GameApi {
           break;
         case 'playerDodged':
           if (this.settings.showDamageNumbers) this.numbers.spawn('dodge', 'Dodged', this.playerNumberAnchor());
+          break;
+        case 'cast':
+          this.playerView.onCast(ev.slot);
+          if (ev.slot === 'Q') this.sfx.slugFire();
+          else if (ev.slot === 'W') this.sfx.smoke();
+          else if (ev.slot === 'E') this.sfx.dash();
+          else this.sfx.throwCharge();
+          break;
+        case 'slugBurst':
+          this.abilityFx.burst(ev.at, false);
+          this.abilityFx.flare(ev.at, ev.dir);
+          this.sfx.explosion(false);
+          break;
+        case 'mineLanded':
+          this.sfx.mineLanded();
+          break;
+        case 'mineBlast':
+          this.abilityFx.burst(ev.at, true);
+          this.sfx.explosion(true);
           break;
         case 'zombieSwing':
         case 'zombieWhiff':
@@ -579,6 +627,25 @@ export class Game implements GameApi {
         stats: currentStats(p),
         unitCount,
       });
+    }
+    const abilities = [
+      ...ABILITY_SLOTS.map((slot) => {
+        const def = SHOTGUNNER_KIT[slot];
+        const cd = p.cooldowns[slot];
+        return { slot, name: def.name, remaining: cd.remaining, total: cd.total, description: def.describe(p.attackDamage) };
+      }),
+      {
+        slot: 'Roll',
+        name: 'Roll',
+        remaining: p.roll.cooldown,
+        total: p.roll.cooldownTotal,
+        description: `Roll ${CONFIG.roll.distance} toward the cursor, invulnerable while rolling.`,
+      },
+    ];
+    const abilitiesKey = abilities.map((a) => `${a.remaining.toFixed(1)}|${a.description}`).join(',');
+    if (force || abilitiesKey !== this.publishedAbilitiesKey) {
+      this.publishedAbilitiesKey = abilitiesKey;
+      useGameStore.setState({ abilities });
     }
     const wp = p.weapon;
     const reloadFrac = wp.reloading === null ? null : 1 - wp.reloading / p.reloadTime;

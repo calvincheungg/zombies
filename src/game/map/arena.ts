@@ -37,7 +37,7 @@ export function generateArena(seed: number = CONFIG.arena.seed): ArenaLayout {
 
   const place = (o: Obstacle, prop: Omit<PropPlacement, 'pos'> & { pos?: Vec2 }): void => {
     const pos = prop.pos ?? (o.kind === 'circle' ? o.center : vec2((o.min.x + o.max.x) / 2, (o.min.y + o.max.y) / 2));
-    obstacles.push(o);
+    obstacles.push(CONFIG.projectiles.blockedBy.includes(prop.kind) ? o : { ...o, projectilesPass: true });
     props.push({ ...prop, pos });
   };
 

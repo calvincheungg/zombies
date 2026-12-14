@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ANCHORS, createModel } from '../art/manifest';
 import { CONFIG, RENDER_SCALE } from '../config';
 import { MaterialTint } from '../fx/MaterialTint';
-import { facingToRotationY, lerp, type Vec2 } from '../math/vec2';
+import { facingToRotationY, lerp, smoothAngle, type Vec2 } from '../math/vec2';
 import type { Enemy } from './Enemy';
 
 const BAR_W = 0.8;
@@ -22,6 +22,7 @@ export class EnemyView {
   private wobble = 0;
   private walkPhase: number;
   private deathT = 0;
+  private visualFacing: number;
 
   constructor(e: Enemy) {
     this.root = createModel(e.archetype, e.id);
@@ -33,6 +34,7 @@ export class EnemyView {
     this.height = e.archetype === 'dummy' ? 1.45 : 1.15;
     this.renderPos = e.pos;
     this.walkPhase = e.id * 1.7;
+    this.visualFacing = e.facing;
 
     const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x0b0608, fog: false, depthWrite: false }));
     bg.scale.set(BAR_W + 0.04, BAR_H + 0.04, 1);
@@ -57,7 +59,8 @@ export class EnemyView {
   sync(e: Enemy, alpha: number, dtSec: number, hovered: boolean): void {
     this.renderPos = lerp(e.prevPos, e.pos, alpha);
     this.root.position.set(this.renderPos.x * RENDER_SCALE, 0, this.renderPos.y * RENDER_SCALE);
-    this.root.rotation.y = facingToRotationY(e.facing);
+    this.visualFacing = smoothAngle(this.visualFacing, e.facing, CONFIG.render.enemyTurnRate, dtSec);
+    this.root.rotation.y = facingToRotationY(this.visualFacing);
 
     // HP bar: dummies always show it, zombies once hurt.
     const frac = e.hp / e.maxHp;
@@ -106,6 +109,8 @@ export class EnemyView {
     if (this.flash > 0) this.tint.apply(0xffffff, this.flash * 0.8);
     else if (e.brain.windup !== null) this.tint.apply(0xff1a2a, 0.35 + 0.25 * Math.sin(performance.now() * 0.03));
     else if (hovered) this.tint.apply(0xd2283f, 0.32);
+    else if (e.burn.remaining > 0) this.tint.apply(0xff6a1f, 0.4 + 0.2 * Math.sin(performance.now() * 0.02 + e.id));
+    else if (e.blind > 0) this.tint.apply(0x6a6480, 0.35);
     else this.tint.apply(0x000000, 0);
   }
 

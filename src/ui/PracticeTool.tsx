@@ -33,7 +33,7 @@ export function PracticeTool() {
 
       <Toggle
         label="No cooldowns"
-        hint="Abilities ignore cooldowns (abilities aren't built yet). Attack speed is unaffected."
+        hint="Abilities and roll ignore cooldowns. Attack speed is unaffected."
         checked={settings.noCooldowns}
         onChange={(v) => update({ noCooldowns: v })}
       />

@@ -1,4 +1,5 @@
 import { useGameStore } from '../state/store';
+import { AbilityBar } from './AbilityBar';
 
 /**
  * Health bar with grey (recoverable) health shown after the red fill.
@@ -14,6 +15,7 @@ export function HealthBar() {
 
   return (
     <div className="hp-wrap">
+      <AbilityBar />
       <div className="ammo" title="Shells (T to reload)">
         {weapon.reloadFrac !== null && <div className="reload-label">Reloading</div>}
         {Array.from({ length: weapon.maxShells }, (_, i) => (

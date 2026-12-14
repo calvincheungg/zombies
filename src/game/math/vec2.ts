@@ -30,6 +30,18 @@ export const fromAngle = (radians: number, len = 1): Vec2 =>
 export const clamp = (v: number, min: number, max: number): number =>
   v < min ? min : v > max ? max : v;
 
+/** Shortest signed difference b − a between two angles, in (−π, π]. */
+export const angleDelta = (a: number, b: number): number => {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d <= -Math.PI) d += Math.PI * 2;
+  return d;
+};
+
+/** Moves angle `current` toward `target` by exponential smoothing at `rate`/sec, taking the short way round. */
+export const smoothAngle = (current: number, target: number, rate: number, dtSec: number): number =>
+  current + angleDelta(current, target) * (1 - Math.exp(-rate * dtSec));
+
 /**
  * Converts a world facing angle to a Three.js `rotation.y`, for models whose
  * forward axis is local +z.

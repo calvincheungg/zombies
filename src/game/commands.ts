@@ -13,7 +13,8 @@ export type GameCommand =
   | { type: 'stop' }
   | { type: 'attack'; targetId: EntityId }
   | { type: 'attackMove'; target: Vec2 }
-  | { type: 'cast'; slot: AbilitySlot; target: Vec2 }
+  /** Quick-cast at `target` (the cursor), or straight ahead if null. */
+  | { type: 'cast'; slot: AbilitySlot; target: Vec2 | null }
   | { type: 'reload' }
   | { type: 'buyUpgrade'; upgradeId: string }
   /** Roll toward `target` (the cursor), or forward if null. */

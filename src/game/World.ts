@@ -11,6 +11,8 @@ import { Rng } from './rng';
 export interface StaticWorld {
   readonly bounds: Bounds;
   readonly obstacles: readonly Obstacle[];
+  /** The obstacles that stop pellets and projectiles (buildings, not trees or graves). */
+  readonly projectileBlockers: readonly Obstacle[];
   readonly grid: NavGrid;
 }
 
@@ -24,7 +26,7 @@ export interface SimRules {
 /** Things that happened during a tick, for the render side (FX, sounds) to react to. */
 export type GameEvent =
   | { type: 'shot'; from: Vec2; pellets: readonly { end: Vec2; hit: boolean }[] }
-  | { type: 'damage'; targetId: EntityId; amount: number; killed: boolean; crit: boolean; pellets: number }
+  | { type: 'damage'; targetId: EntityId; amount: number; killed: boolean; crit: boolean; pellets: number; dot: boolean }
   | { type: 'zombieSwing'; id: EntityId }
   | { type: 'zombieWhiff'; id: EntityId }
   | { type: 'playerHit'; amount: number }
@@ -34,7 +36,43 @@ export type GameEvent =
   | { type: 'reloadStart'; duration: number }
   | { type: 'reloadDone' }
   | { type: 'roll' }
+  | { type: 'cast'; slot: 'Q' | 'W' | 'E' | 'R' }
+  | { type: 'slugBurst'; at: Vec2; dir: Vec2 }
+  | { type: 'mineLanded'; id: EntityId; at: Vec2 }
+  | { type: 'mineBlast'; at: Vec2 }
   | { type: 'playerDodged' };
+
+export type Projectile =
+  | {
+      readonly kind: 'slug';
+      readonly id: EntityId;
+      pos: Vec2;
+      prevPos: Vec2;
+      readonly dir: Vec2;
+      traveled: number;
+    }
+  | {
+      readonly kind: 'mine';
+      readonly id: EntityId;
+      readonly from: Vec2;
+      readonly to: Vec2;
+      /** Seconds since thrown. Lands at flightSec, detonates after the fuse. */
+      t: number;
+      landed: boolean;
+      pos: Vec2;
+      prevPos: Vec2;
+    };
+
+export interface AreaEffect {
+  readonly id: EntityId;
+  readonly kind: 'smoke' | 'fire';
+  readonly pos: Vec2;
+  readonly radius: number;
+  remaining: number;
+  readonly total: number;
+  /** Fire: burn damage per second, fixed when the charge was thrown. */
+  readonly dps: number;
+}
 
 /** All simulation state. */
 export interface World {
@@ -43,6 +81,8 @@ export interface World {
   readonly spawn: Vec2;
   readonly player: Player;
   enemies: Enemy[];
+  projectiles: Projectile[];
+  areas: AreaEffect[];
   rules: SimRules;
   /** Filled during ticks, drained by the renderer each frame. */
   events: GameEvent[];
@@ -60,10 +100,17 @@ export function createWorld(layout: ArenaLayout, rules?: Partial<SimRules>): Wor
   );
   return {
     tick: 0,
-    statics: { bounds: layout.bounds, obstacles: layout.obstacles, grid },
+    statics: {
+      bounds: layout.bounds,
+      obstacles: layout.obstacles,
+      projectileBlockers: layout.obstacles.filter((o) => !o.projectilesPass),
+      grid,
+    },
     spawn: layout.spawn,
     player: createPlayer(1, layout.spawn),
     enemies: [],
+    projectiles: [],
+    areas: [],
     rules: { autoAttack: true, noCooldowns: false, invulnerable: false, ...rules },
     events: [],
     rng: new Rng(layout.seed ^ 0x5eed),
@@ -79,7 +126,7 @@ export function spawnEnemy(world: World, archetype: EnemyArchetype, at: Vec2): E
     return idx < 0 ? null : grid.centerOf(idx);
   })();
   if (!pos) return null;
-  const e = createEnemy(world.nextEntityId++, archetype, pos, world.tick);
+  const e = createEnemy(world.nextEntityId++, archetype, pos);
   world.enemies.push(e);
   return e;
 }

@@ -102,3 +102,23 @@ describe('fireShot', () => {
     expect(Math.hypot(z2.knock.vx, z2.knock.vy)).toBeLessThan(Math.hypot(z1.knock.vx, z1.knock.vy));
   });
 });
+
+describe('only buildings stop shots', () => {
+  it('pellets fly through trees and graves but stop at a mausoleum', async () => {
+    const { testWorld } = await import('../testing/fixtures');
+    const { spawnEnemy } = await import('../World');
+    const { fireShot } = await import('./AttackSystem');
+    const { vec2 } = await import('../math/vec2');
+    const tree = { kind: 'circle' as const, center: vec2(150, 0), radius: 40, projectilesPass: true };
+    const w = testWorld({}, [tree]);
+    const d = spawnEnemy(w, 'dummy', vec2(300, 0))!;
+    fireShot(w, 0);
+    expect(w.events.some((e) => e.type === 'damage' && e.targetId === d.id)).toBe(true);
+
+    const crypt = { kind: 'rect' as const, min: vec2(140, -100), max: vec2(200, 100) };
+    const w2 = testWorld({}, [crypt]);
+    const d2 = spawnEnemy(w2, 'dummy', vec2(300, 0))!;
+    fireShot(w2, 0);
+    expect(w2.events.some((e) => e.type === 'damage' && e.targetId === d2.id)).toBe(false);
+  });
+});

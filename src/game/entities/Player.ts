@@ -1,4 +1,4 @@
-import type { EntityId } from '../commands';
+import type { AbilitySlot, EntityId } from '../commands';
 import { CONFIG } from '../config';
 import { ZERO, type Vec2 } from '../math/vec2';
 import type { Stats } from '../stats';
@@ -34,6 +34,26 @@ export interface RollState {
   cooldownTotal: number;
 }
 
+export interface Cooldown {
+  remaining: number;
+  total: number;
+}
+
+/** An ability mid-cast: the player is rooted until it fires. */
+export interface Casting {
+  slot: AbilitySlot;
+  target: Vec2;
+  remaining: number;
+}
+
+/** Forced movement that isn't a roll: E's dash, Q's recoil. */
+export interface Dash {
+  t: number;
+  vx: number;
+  vy: number;
+  kind: 'dash' | 'recoil';
+}
+
 /** The shotgun's ammo state. */
 export interface PlayerWeapon {
   shells: number;
@@ -63,6 +83,9 @@ export interface Player extends MobileUnit {
   reloadTime: number;
   weapon: PlayerWeapon;
   roll: RollState;
+  cooldowns: Record<AbilitySlot, Cooldown>;
+  casting: Casting | null;
+  dash: Dash | null;
   /** WASD direction (zero = none). Takes priority over the click path. */
   inputDir: Vec2;
   attack: PlayerAttack;
@@ -114,6 +137,14 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     critDamage: c.critDamage,
     reloadTime: c.reloadTime,
     roll: { t: 0, iframes: 0, dir: ZERO, cooldown: 0, cooldownTotal: 1 },
+    cooldowns: {
+      Q: { remaining: 0, total: 1 },
+      W: { remaining: 0, total: 1 },
+      E: { remaining: 0, total: 1 },
+      R: { remaining: 0, total: 1 },
+    },
+    casting: null,
+    dash: null,
     weapon: { shells: CONFIG.weapon.shells, maxShells: CONFIG.weapon.shells, reloading: null },
     inputDir: ZERO,
     attack: { targetId: null, auto: false, cooldown: 0, windup: null, repathIn: 0, moveDest: null },
@@ -123,7 +154,7 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
 }
 
 /** Whether buffered commands may execute. Cast lock will be added here with abilities. */
-export const canAct = (p: Player): boolean => p.alive;
+export const canAct = (p: Player): boolean => p.alive && p.casting === null;
 
 export const hasInputDir = (p: Player): boolean => p.inputDir.x !== 0 || p.inputDir.y !== 0;
 

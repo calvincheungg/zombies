@@ -99,8 +99,10 @@ export function buildPlayer(): THREE.Group {
   // Left arm with the double-barrelled shotgun
   const lArm = mesh(new THREE.BoxGeometry(0.09, 0.09, 0.32), coat, -0.27, 0.98, 0.1);
   lArm.rotation.x = 0.3;
+  lArm.name = 'gunArm';
   body.add(lArm);
   const gun = buildShotgun();
+  gun.name = 'gun';
   gun.position.set(-0.25, 0.9, 0.12);
   gun.scale.setScalar(1.15);
   body.add(gun);

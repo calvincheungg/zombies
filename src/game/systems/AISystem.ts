@@ -1,6 +1,8 @@
 import { CONFIG } from '../config';
 import type { Enemy } from '../entities/Enemy';
-import { angleOf, distance, sub, vec2 } from '../math/vec2';
+import { add, angleOf, distance, fromAngle, sub, vec2 } from '../math/vec2';
+import { playerInSmoke } from './AreaSystem';
+import { damageEnemy } from './AttackSystem';
 import type { World } from '../World';
 import { resolveStatic } from './CollisionSystem';
 import { damagePlayer } from './HealthSystem';
@@ -16,11 +18,14 @@ export function updateEnemies(world: World, dt: number): void {
     if (!e.alive) {
       e.prevPos = e.pos;
       e.deadFor += dt;
-      if (e.archetype === 'dummy' && e.deadFor >= CONFIG.enemies.dummy.respawnSec) reviveDummy(world, e);
+      if (e.archetype === 'dummy' && e.deadFor >= CONFIG.enemies.dummy.respawnSec) reviveDummy(e);
       continue;
     }
+    updateStatus(world, e, dt);
+    if (!e.alive) continue;
     if (updateImpact(world, e, dt)) continue;
-    if (e.archetype === 'dummy') updateDummy(world, e);
+    e.sinceDamaged += dt;
+    if (e.archetype === 'dummy') updateDummy(e);
     else updateZombie(world, e, dt);
   }
   // Corpses linger briefly for the death animation, then go.
@@ -49,21 +54,44 @@ function updateImpact(world: World, e: Enemy, dt: number): boolean {
   return e.knock.t > 0;
 }
 
-function reviveDummy(world: World, e: Enemy): void {
+/** Slow, blind and burn timers. Burning deals its damage in pulses. */
+function updateStatus(world: World, e: Enemy, dt: number): void {
+  e.slow = Math.max(0, e.slow - dt);
+  e.blind = Math.max(0, e.blind - dt);
+  e.moveSpeed = e.baseMoveSpeed * (e.slow > 0 ? 1 - CONFIG.abilities.W.slow : 1);
+  if (e.blind <= 0) e.brain.wander = null;
+  const b = e.burn;
+  if (b.remaining <= 0) return;
+  const step = Math.min(dt, b.remaining);
+  b.remaining -= step;
+  b.pulseIn -= step;
+  const pulse = CONFIG.abilities.R.burnPulseSec;
+  if (b.pulseIn <= 1e-9 || b.remaining <= 1e-9) {
+    // The last pulse is prorated so total damage matches dps × time burned.
+    const span = b.pulseIn <= 1e-9 ? pulse : pulse - b.pulseIn;
+    b.pulseIn += pulse;
+    damageEnemy(world, e, b.dps * span, false, 1, true);
+  }
+  if (b.remaining <= 1e-9) b.dps = 0;
+}
+
+function reviveDummy(e: Enemy): void {
   e.alive = true;
   e.hp = e.maxHp;
   e.pos = e.home;
   e.prevPos = e.home;
   e.deadFor = 0;
-  e.lastDamagedTick = world.tick;
+  e.sinceDamaged = 0;
   e.stun = 0;
   e.knock = { vx: 0, vy: 0, t: 0 };
+  e.slow = 0;
+  e.blind = 0;
+  e.burn = { remaining: 0, dps: 0, pulseIn: 0 };
 }
 
-function updateDummy(world: World, e: Enemy): void {
+function updateDummy(e: Enemy): void {
   e.prevPos = e.pos;
-  const quietTicks = world.tick - e.lastDamagedTick;
-  if (e.hp < e.maxHp && quietTicks >= CONFIG.enemies.dummy.regenDelaySec * CONFIG.sim.tickHz) e.hp = e.maxHp;
+  if (e.hp < e.maxHp && e.sinceDamaged >= CONFIG.enemies.dummy.regenDelaySec) e.hp = e.maxHp;
 }
 
 function updateZombie(world: World, e: Enemy, dt: number): void {
@@ -82,10 +110,27 @@ function updateZombie(world: World, e: Enemy, dt: number): void {
     b.windup -= dt;
     if (b.windup <= 1e-9) {
       b.windup = null;
-      if (edgeGap(e, p) <= z.meleeRange + z.whiffSlack) damagePlayer(world, z.damage);
+      // Blinded by smoke, every swing misses.
+      if (e.blind <= 0 && edgeGap(e, p) <= z.meleeRange + z.whiffSlack) damagePlayer(world, z.damage);
       else world.events.push({ type: 'zombieWhiff', id: e.id });
     }
     return;
+  }
+
+  // Blinded, with the player outside the smoke: it can't see them and stumbles about.
+  if (e.blind > 0 && !playerInSmoke(world)) {
+    if (!b.wander || distance(e.pos, b.wander) < 20 || e.pathIndex >= e.path.length) {
+      const W = CONFIG.abilities.W;
+      b.wander = add(e.pos, fromAngle(world.rng.range(0, Math.PI * 2), world.rng.range(W.wanderRadius * 0.3, W.wanderRadius)));
+      issueMove(e, b.wander, world.statics);
+    }
+    updateMovement(e, dt, world.statics);
+    return;
+  }
+  if (b.wander) {
+    // Back on the scent.
+    b.wander = null;
+    b.repathIn = 0;
   }
 
   const gap = edgeGap(e, p);
