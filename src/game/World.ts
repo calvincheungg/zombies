@@ -23,8 +23,8 @@ export interface SimRules {
 
 /** Things that happened during a tick, for the render side (FX, sounds) to react to. */
 export type GameEvent =
-  | { type: 'shot'; from: Vec2; to: Vec2; targetId: EntityId }
-  | { type: 'damage'; targetId: EntityId; amount: number; killed: boolean; crit: boolean }
+  | { type: 'shot'; from: Vec2; pellets: readonly { end: Vec2; hit: boolean }[] }
+  | { type: 'damage'; targetId: EntityId; amount: number; killed: boolean; crit: boolean; pellets: number }
   | { type: 'zombieSwing'; id: EntityId }
   | { type: 'zombieWhiff'; id: EntityId }
   | { type: 'playerHit'; amount: number }

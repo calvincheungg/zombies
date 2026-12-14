@@ -29,6 +29,8 @@ export function refreshPlayerStats(p: Player): void {
   p.attackDamage = s.attackDamage;
   p.attackSpeed = s.attackSpeed;
   p.attackRange = s.attackRange;
+  p.pellets = Math.max(1, Math.floor(s.pellets));
+  p.pelletDamage = s.pelletDamage;
   p.critChance = Math.min(1, s.critChance);
   p.critDamage = s.critDamage;
   p.reloadTime = Math.max(0.2, s.reloadTime);

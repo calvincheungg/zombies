@@ -1,24 +1,22 @@
 import * as THREE from 'three';
 import { PALETTE } from '../art/palette';
-import { Rng } from '../rng';
 
-const PELLETS = 6;
+const MAX_PELLETS = 24;
 const TRACER_LIFE = 0.09;
 const FLASH_LIFE = 0.07;
 
 /**
- * Shotgun blast: pellet tracers from the muzzle to the target, plus a short
+ * Shotgun blast: one tracer per pellet, from the muzzle to wherever it stopped, plus a short
  * burst of light. The flash light always exists (intensity 0 when idle):
  * adding and removing lights would force shader recompiles.
  */
 export class ShotFx {
   private readonly flash: THREE.PointLight;
   private readonly tracers: THREE.LineSegments;
-  private readonly positions = new Float32Array(PELLETS * 2 * 3);
+  private readonly positions = new Float32Array(MAX_PELLETS * 2 * 3);
   private readonly material: THREE.LineBasicMaterial;
   private flashAge = Infinity;
   private tracerAge = Infinity;
-  private readonly rng = new Rng(4242);
 
   constructor(parent: THREE.Object3D) {
     this.flash = new THREE.PointLight(PALETTE.flameCore, 0, 5, 1.5);
@@ -32,22 +30,25 @@ export class ShotFx {
     parent.add(this.tracers);
   }
 
-  /** Positions in render units. */
-  fire(muzzle: THREE.Vector3, target: THREE.Vector3): void {
+  /** Muzzle and pellet end points, in render units. */
+  fire(muzzle: THREE.Vector3, ends: readonly { x: number; y: number; z: number }[]): void {
     this.flash.position.copy(muzzle);
     this.flashAge = 0;
     this.tracerAge = 0;
-    const spread = muzzle.distanceTo(target) * 0.06;
-    for (let i = 0; i < PELLETS; i++) {
+    const n = Math.min(ends.length, MAX_PELLETS);
+    for (let i = 0; i < n; i++) {
+      const e = ends[i] as { x: number; y: number; z: number };
       const o = i * 6;
       this.positions[o] = muzzle.x;
       this.positions[o + 1] = muzzle.y;
       this.positions[o + 2] = muzzle.z;
-      this.positions[o + 3] = target.x + this.rng.range(-spread, spread);
-      this.positions[o + 4] = target.y + this.rng.range(-0.25, 0.35);
-      this.positions[o + 5] = target.z + this.rng.range(-spread, spread);
+      this.positions[o + 3] = e.x;
+      this.positions[o + 4] = e.y;
+      this.positions[o + 5] = e.z;
     }
-    (this.tracers.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    const geo = this.tracers.geometry;
+    (geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    geo.setDrawRange(0, n * 2);
     this.tracers.visible = true;
   }
 

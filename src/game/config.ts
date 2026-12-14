@@ -28,12 +28,16 @@ export const CONFIG = {
     greyFraction: 0.6,
     startingGold: 0,
     /** Basic attack (shotgun). Range is measured to the target's edge, as in League. */
-    attackRange: 500,
+    attackRange: 400,
     /** Attacks per second: the time between shots is 1 / attackSpeed. */
     attackSpeed: 0.75,
     /** Share of the attack period spent winding up. Moving during windup cancels the shot. */
     windupFraction: 0.25,
     attackDamage: 60,
+    /** Pellets per shot. A stat, so upgrades can add more. */
+    pellets: 4,
+    /** Each pellet deals this share of attack damage (0.35 = 35%), so attack damage scales every pellet. */
+    pelletDamage: 0.35,
     /** Chance for a basic attack to crit (0–1). */
     critChance: 0.1,
     /** Damage multiplier on a crit. */
@@ -57,6 +61,10 @@ export const CONFIG = {
   weapon: {
     /** Shells per reload (two barrels). */
     shells: 2,
+    /** Full width of the pellet cone, in degrees. */
+    spreadDeg: 22,
+    /** Pellets fly a little past attack range, so a target at the edge of range can still be hit. */
+    pelletTravelBonus: 60,
     /** Every hit briefly stuns: the target stops, and a zombie's swing is interrupted. */
     stunSec: 0.3,
     /** Distance a hit shoves the target, in world units. */
@@ -134,7 +142,7 @@ export const CONFIG = {
     /** Angle of the view above the ground plane. */
     pitchDeg: 56,
     /** Fixed distance from the focus point to the camera, in world units. There is no zoom. */
-    distance: 1650,
+    distance: 2000,
     /** Edge/arrow-key pan speed in world units per second. */
     panSpeed: 2200,
     startLocked: true,

@@ -31,6 +31,16 @@ export const UPGRADES: readonly UpgradeDef[] = [
     perLevel: [{ stat: 'attackDamage', flat: 8 }],
   },
   {
+    id: 'buckshotLoad',
+    name: 'Buckshot Load',
+    flavor: 'More lead in every shell.',
+    category: 'offense',
+    maxLevel: 3,
+    baseCost: 220,
+    costPerLevel: 140,
+    perLevel: [{ stat: 'pellets', flat: 1 }],
+  },
+  {
     id: 'quickHands',
     name: 'Quick Hands',
     flavor: 'Reload before the dead can blink.',

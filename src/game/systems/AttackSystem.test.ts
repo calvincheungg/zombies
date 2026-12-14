@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import { vec2 } from '../math/vec2';
 import { runTicks, testWorld } from '../testing/fixtures';
 import { spawnEnemy } from '../World';
-import { cancelAttack, findAutoTarget, orderAttack, updatePlayerAttack, windupTime } from './AttackSystem';
+import { cancelAttack, findAutoTarget, fullShotDamage, orderAttack, updatePlayerAttack, windupTime } from './AttackSystem';
 import { updatePlayerMovement } from './MovementSystem';
 
 const step = (w: ReturnType<typeof testWorld>) => (dt: number): void => {
@@ -12,15 +12,15 @@ const step = (w: ReturnType<typeof testWorld>) => (dt: number): void => {
 };
 
 describe('basic attack', () => {
-  it('winds up, then fires and damages the target', () => {
+  it('winds up, then fires; point blank, every pellet lands', () => {
     const w = testWorld();
-    const d = spawnEnemy(w, 'dummy', vec2(300, 0))!;
+    const d = spawnEnemy(w, 'dummy', vec2(120, 0))!;
     orderAttack(w.player, d.id);
     const windupTicks = Math.ceil(windupTime(w.player) * 30);
     runTicks(w, windupTicks, step(w));
     expect(d.hp).toBe(d.maxHp);
     runTicks(w, 2, step(w));
-    expect(d.hp).toBe(d.maxHp - w.player.attackDamage);
+    expect(d.hp).toBeCloseTo(d.maxHp - fullShotDamage(w.player));
     expect(w.events.some((e) => e.type === 'shot')).toBe(true);
   });
 
@@ -118,10 +118,10 @@ describe('crits', () => {
   it('multiply damage by critDamage and are flagged on the event', () => {
     const w = testWorld();
     w.player.critChance = 1;
-    const d = spawnEnemy(w, 'dummy', vec2(300, 0))!;
+    const d = spawnEnemy(w, 'dummy', vec2(120, 0))!;
     orderAttack(w.player, d.id);
     runTicks(w, Math.ceil(windupTime(w.player) * 30) + 1, step(w));
-    expect(d.hp).toBeCloseTo(d.maxHp - w.player.attackDamage * w.player.critDamage);
+    expect(d.hp).toBeCloseTo(d.maxHp - fullShotDamage(w.player) * w.player.critDamage);
     const dmg = w.events.find((e) => e.type === 'damage');
     expect(dmg && dmg.type === 'damage' && dmg.crit).toBe(true);
   });

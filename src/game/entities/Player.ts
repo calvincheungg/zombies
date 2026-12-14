@@ -49,6 +49,10 @@ export interface Player extends MobileUnit {
   attackRange: number;
   attackSpeed: number;
   attackDamage: number;
+  /** Pellets per shot (whole number). */
+  pellets: number;
+  /** Share of attack damage each pellet deals. */
+  pelletDamage: number;
   critChance: number;
   critDamage: number;
   reloadTime: number;
@@ -72,6 +76,8 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     attackDamage: c.attackDamage,
     attackSpeed: c.attackSpeed,
     attackRange: c.attackRange,
+    pellets: c.pellets,
+    pelletDamage: c.pelletDamage,
     reloadTime: c.reloadTime,
     critChance: c.critChance,
     critDamage: c.critDamage,
@@ -97,6 +103,8 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     attackRange: c.attackRange,
     attackSpeed: c.attackSpeed,
     attackDamage: c.attackDamage,
+    pellets: c.pellets,
+    pelletDamage: c.pelletDamage,
     critChance: c.critChance,
     critDamage: c.critDamage,
     reloadTime: c.reloadTime,

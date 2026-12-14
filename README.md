@@ -44,9 +44,17 @@ The camera has no zoom, by design.
 
 ## The shotgun
 
-A double-barrelled coach gun: two shells, then a reload (`reloadTime`, a stat). Every hit
-stuns the target briefly (interrupting a zombie's swing) and knocks it back. Tune it in
-`CONFIG.weapon`, `CONFIG.player.attackSpeed` and `CONFIG.player.reloadTime`. Sounds are
+A double-barrelled coach gun with a 400 range: two shells, then a reload (`reloadTime`, a stat).
+
+Each shot sprays **4 pellets** (the `pellets` stat) in a 22° cone. Each pellet deals **35% of
+attack damage** (`pelletDamage`), so attack damage upgrades scale every pellet. Pellets are
+hitscan: each one hits the first enemy (or tombstone, wall or other obstacle) in its path. Up close the whole
+spread lands on one target; at range it fans out, so pellets can split across several enemies or
+miss. Damage is combined per target, one number per target per shot, and a crit applies to the
+whole shot.
+
+Every target hit is briefly stunned (interrupting a zombie's swing) and knocked back, harder
+the more pellets landed. Tune it in `CONFIG.weapon` and `CONFIG.player`. Sounds are
 synthesized in `src/game/audio/Sfx.ts`.
 
 ## Health

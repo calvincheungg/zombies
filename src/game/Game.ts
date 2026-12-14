@@ -148,8 +148,8 @@ export class Game implements GameApi {
     this.input.setWasd(this.settings.wasdMovement);
 
     // A couple of dummies north of the courtyard, so there's something to shoot at once.
-    spawnEnemy(this.world, 'dummy', add(layout.spawn, { x: -170, y: -400 }));
-    spawnEnemy(this.world, 'dummy', add(layout.spawn, { x: 190, y: -420 }));
+    spawnEnemy(this.world, 'dummy', add(layout.spawn, { x: -150, y: -330 }));
+    spawnEnemy(this.world, 'dummy', add(layout.spawn, { x: 170, y: -350 }));
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -422,10 +422,12 @@ export class Game implements GameApi {
         case 'shot': {
           this.playerView.onShot();
           this.sfx.shotgunBlast();
-          const target = this.enemyViews.get(ev.targetId);
           const muzzle = this.playerView.muzzleWorld(this.tmpA);
-          const aim = target ? target.aimPoint(this.tmpB) : this.tmpB.set(ev.to.x * RENDER_SCALE, 0.7, ev.to.y * RENDER_SCALE);
-          this.shotFx.fire(muzzle, aim);
+          // Tracers end at chest height on a hit and drop toward the ground on a miss.
+          this.shotFx.fire(
+            muzzle,
+            ev.pellets.map((pl) => ({ x: pl.end.x * RENDER_SCALE, y: pl.hit ? 0.7 : 0.25, z: pl.end.y * RENDER_SCALE })),
+          );
           break;
         }
         case 'damage': {

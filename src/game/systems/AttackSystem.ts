@@ -5,6 +5,7 @@ import { isIdle, type Player } from '../entities/Player';
 import { angleOf, distance, sub, type Vec2 } from '../math/vec2';
 import { findEnemy, type World } from '../World';
 import { onEnemyKilled } from './HealthSystem';
+import { firePellets } from './pellets';
 import { issueMove, stopUnit } from './MovementSystem';
 
 export const attackPeriod = (p: Player): number => 1 / p.attackSpeed;
@@ -51,8 +52,12 @@ export function updateReload(world: World, dt: number): void {
   }
 }
 
-/** The shotgun's signature: every hit stuns and shoves the target away from the shooter. */
-export function applyShotImpact(e: Enemy, from: Vec2): void {
+/**
+ * The shotgun's signature: every target hit is stunned and shoved away from
+ * the shooter. The shove scales with the share of pellets that landed (half
+ * strength for a single pellet, full for the whole spread).
+ */
+export function applyShotImpact(e: Enemy, from: Vec2, pelletShare = 1): void {
   const W = CONFIG.weapon;
   e.stun = Math.max(e.stun, W.stunSec);
   e.brain.windup = null;
@@ -60,7 +65,7 @@ export function applyShotImpact(e: Enemy, from: Vec2): void {
   const dx = e.pos.x - from.x;
   const dy = e.pos.y - from.y;
   const d = Math.hypot(dx, dy) || 1;
-  const speed = W.knockback / W.knockbackSec;
+  const speed = (W.knockback * (0.5 + 0.5 * Math.min(1, pelletShare))) / W.knockbackSec;
   e.knock = { vx: (dx / d) * speed, vy: (dy / d) * speed, t: W.knockbackSec };
   stopUnit(e);
 }
@@ -92,7 +97,7 @@ export function cancelAttack(p: Player): void {
 }
 
 /** Applies damage and reports it. Returns true if the enemy died. */
-export function damageEnemy(world: World, e: Enemy, amount: number, crit = false): boolean {
+export function damageEnemy(world: World, e: Enemy, amount: number, crit = false, pellets = 1): boolean {
   if (!e.alive) return false;
   e.hp = Math.max(0, e.hp - amount);
   e.lastDamagedTick = world.tick;
@@ -108,9 +113,45 @@ export function damageEnemy(world: World, e: Enemy, amount: number, crit = false
       world.events.push({ type: 'goldGained', amount: bounty, at: e.pos });
     }
   }
-  world.events.push({ type: 'damage', targetId: e.id, amount, killed, crit });
+  world.events.push({ type: 'damage', targetId: e.id, amount, killed, crit, pellets });
   return killed;
 }
+
+/**
+ * Fires one shell: a cone of pellets toward `aim`. Pellets are tallied per
+ * target, so each target takes one damage instance (one number, one shove)
+ * per shot. A crit applies to the whole shot.
+ */
+export function fireShot(world: World, aim: number): void {
+  const p = world.player;
+  p.weapon.shells--;
+  const living = world.enemies.filter((e) => e.alive);
+  const results = firePellets(
+    p.pos,
+    aim,
+    p.pellets,
+    (CONFIG.weapon.spreadDeg * Math.PI) / 180,
+    p.attackRange + CONFIG.weapon.pelletTravelBonus,
+    living,
+    world.statics.obstacles,
+    world.rng,
+  );
+  world.events.push({ type: 'shot', from: p.pos, pellets: results.map((r) => ({ end: r.end, hit: r.hitId !== null })) });
+
+  const hits = new Map<EntityId, number>();
+  for (const r of results) if (r.hitId !== null) hits.set(r.hitId, (hits.get(r.hitId) ?? 0) + 1);
+  if (hits.size === 0) return;
+  const crit = world.rng.next() < p.critChance;
+  const perPellet = p.attackDamage * p.pelletDamage * (crit ? p.critDamage : 1);
+  for (const [id, count] of hits) {
+    const e = living.find((x) => x.id === id);
+    if (!e) continue;
+    if (!damageEnemy(world, e, perPellet * count, crit, count)) applyShotImpact(e, p.pos, count / p.pellets);
+  }
+}
+
+/** Damage of one shot if every pellet hits (no crit). */
+export const fullShotDamage = (p: Player): number => p.attackDamage * p.pelletDamage * p.pellets;
 
 /** One tick of the player's basic attack: acquire, chase, wind up, fire. */
 export function updatePlayerAttack(world: World, dt: number): void {
@@ -145,10 +186,7 @@ export function updatePlayerAttack(world: World, dt: number): void {
     a.windup -= dt;
     if (a.windup <= 1e-9) {
       a.windup = null;
-      world.events.push({ type: 'shot', from: p.pos, to: target.pos, targetId: target.id });
-      p.weapon.shells--;
-      const crit = world.rng.next() < p.critChance;
-      if (!damageEnemy(world, target, p.attackDamage * (crit ? p.critDamage : 1), crit)) applyShotImpact(target, p.pos);
+      fireShot(world, angleOf(sub(target.pos, p.pos)));
       // Break-action: both barrels spent means an automatic reload.
       if (p.weapon.shells <= 0) startReload(world);
     }
