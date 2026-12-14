@@ -33,7 +33,16 @@ import { add, fromAngle, ZERO, type Vec2 } from './math/vec2';
 import { Rng } from './rng';
 import { CURSOR_PX, volumesOf, type GameSettings } from './settings';
 import { blockPlayerByUnits, updateEnemies } from './systems/AISystem';
-import { cancelAttack, findAutoTarget, orderAttack, startReload, updatePlayerAttack, updateReload } from './systems/AttackSystem';
+import {
+  cancelAttack,
+  clearAttackOrders,
+  findAutoTarget,
+  orderAttack,
+  orderAttackMove,
+  startReload,
+  updatePlayerAttack,
+  updateReload,
+} from './systems/AttackSystem';
 import { canRoll, tryRoll, updateRoll } from './systems/RollSystem';
 import { emptyGrey, updatePlayerHealth } from './systems/HealthSystem';
 import { issueMove, stopUnit, updatePlayerMovement } from './systems/MovementSystem';
@@ -142,7 +151,7 @@ export class Game implements GameApi {
     this.input = new InputManager(this.renderer.domElement, this.cameraCtl.camera, {
       command: (cmd) => this.pending.push(cmd),
       ui: (cmd) => this.send(cmd),
-      moveMarker: (p) => this.clickMarkers.spawn(p.x * RENDER_SCALE, p.y * RENDER_SCALE),
+      moveMarker: (p, kind) => this.clickMarkers.spawn(p.x * RENDER_SCALE, p.y * RENDER_SCALE, kind),
       pickUnit: (ray) => this.pickUnit(ray),
     });
     this.input.setWasd(this.settings.wasdMovement);
@@ -318,22 +327,28 @@ export class Game implements GameApi {
     const p = this.world.player;
     switch (cmd.type) {
       case 'move':
-        cancelAttack(p);
+        clearAttackOrders(p);
         issueMove(p, cmd.target, this.world.statics);
         break;
       case 'moveDir':
-        if (cmd.dir.x !== 0 || cmd.dir.y !== 0) cancelAttack(p);
+        if (cmd.dir.x !== 0 || cmd.dir.y !== 0) clearAttackOrders(p);
         p.inputDir = cmd.dir;
         break;
       case 'stop':
-        cancelAttack(p);
+        clearAttackOrders(p);
         stopUnit(p);
         break;
       case 'attack': {
         const target = findEnemy(this.world, cmd.targetId);
-        if (target?.alive) orderAttack(p, cmd.targetId);
+        if (target?.alive) {
+          p.attack.moveDest = null;
+          orderAttack(p, cmd.targetId);
+        }
         break;
       }
+      case 'attackMove':
+        orderAttackMove(this.world, cmd.target);
+        break;
       case 'buyUpgrade': {
         const before = p.gold;
         if (buyUpgrade(p, cmd.upgradeId) === 'ok') this.spentGold += before - p.gold;
@@ -345,8 +360,7 @@ export class Game implements GameApi {
       case 'roll':
         tryRoll(this.world, cmd.target);
         break;
-      // Attack-move and abilities arrive in later phases.
-      case 'attackMove':
+      // Abilities arrive in a later phase.
       case 'cast':
         break;
       default:

@@ -31,6 +31,7 @@ export function Hud() {
 
   const controls: ReadonlyArray<readonly [string, string]> = [
     ['Right-click', 'Move, or attack the unit under the cursor'],
+    [wasd ? 'Left-click' : 'Left-click / A', 'Attack-move: hit the nearest enemy, or fight your way there'],
     ...(wasd ? ([['WASD', 'Move']] as const) : []),
     [wasd ? 'H' : 'S / H', 'Stop'],
     ['Space', 'Roll toward the cursor'],

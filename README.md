@@ -26,6 +26,7 @@ Open the URL Vite prints (normally http://localhost:5173).
 | Input | Action |
 |---|---|
 | Right-click / hold | Move, or attack the unit under the cursor |
+| Left-click / A | Attack-move: attack the enemy nearest the click, or walk there and fight anything that comes into range (A is click-to-move mode only) |
 | WASD | Move (when enabled in Options; Stop moves to H) |
 | S / H | Stop |
 | Space | Roll toward the cursor (i-frames, 2s cooldown shown at your feet) |

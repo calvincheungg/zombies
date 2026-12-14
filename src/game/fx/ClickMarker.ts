@@ -44,9 +44,13 @@ export class ClickMarkerPool {
     }
   }
 
-  spawn(x: number, z: number): void {
+  /** 'move' is moonlight blue; 'attack' (attack-move) is crimson, as in League. */
+  spawn(x: number, z: number, kind: 'move' | 'attack' = 'move'): void {
     const m = this.markers[this.next] as Marker;
     this.next = (this.next + 1) % this.markers.length;
+    const [ring, chevrons] = m.materials as [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial];
+    ring.color.set(kind === 'attack' ? 0xd2283f : PALETTE.moonBlue);
+    chevrons.color.set(kind === 'attack' ? 0xff8a8a : PALETTE.bone);
     m.group.position.set(x, 0.03, z);
     m.group.visible = true;
     m.age = 0;

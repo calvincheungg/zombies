@@ -7,8 +7,8 @@ import { distance, vec2, ZERO, type Vec2 } from '../math/vec2';
 export interface InputSink {
   command(cmd: GameCommand): void;
   ui(cmd: UiCommand): void;
-  /** Visual feedback for a fresh right-click on the ground (not for held re-paths). */
-  moveMarker(target: Vec2): void;
+  /** Visual feedback for a fresh click on the ground (not for held re-paths). */
+  moveMarker(target: Vec2, kind: 'move' | 'attack'): void;
   /** The enemy under a ray from the cursor, if any. */
   pickUnit(ray: THREE.Ray): EntityId | null;
 }
@@ -27,6 +27,8 @@ export interface FrameInput {
  *
  * Bindings:
  *   Right-click / hold     move, or attack the unit under the cursor
+ *   Left-click / A         attack-move: attack the enemy nearest the click,
+ *                          or walk there fighting anything that comes into range
  *   WASD (option)          direct movement; S then no longer means stop
  *   S (click mode) / H     stop
  *   C (hold)               show attack range
@@ -158,6 +160,10 @@ export class InputManager {
 
   private onPointerDown(e: PointerEvent): void {
     this.trackPointer(e);
+    if (e.button === 0) {
+      this.attackMoveAtCursor();
+      return;
+    }
     if (e.button !== 2) return;
     e.preventDefault();
     this.rightHeld = true;
@@ -174,7 +180,20 @@ export class InputManager {
     this.lastHoldTarget = target;
     this.lastHoldAttackId = null;
     this.sink.command({ type: 'move', target });
-    this.sink.moveMarker(target);
+    this.sink.moveMarker(target, 'move');
+  }
+
+  /** Left-click (or A): attack the unit under the cursor, or attack-move to the ground point. */
+  private attackMoveAtCursor(): void {
+    const unit = this.pickUnitAt(this.mouseX, this.mouseY);
+    if (unit !== null) {
+      this.sink.command({ type: 'attack', targetId: unit });
+      return;
+    }
+    const target = this.pickGround(this.mouseX, this.mouseY);
+    if (!target) return;
+    this.sink.command({ type: 'attackMove', target });
+    this.sink.moveMarker(target, 'attack');
   }
 
   private trackPointer(e: PointerEvent): void {
@@ -197,6 +216,10 @@ export class InputManager {
     switch (e.code) {
       case 'KeyS':
         if (!this.wasd) this.sink.command({ type: 'stop' });
+        break;
+      case 'KeyA':
+        // League's A-click: attack-move to the cursor. In WASD mode A moves instead.
+        if (!this.wasd && this.mouseInside) this.attackMoveAtCursor();
         break;
       case 'KeyH':
         this.sink.command({ type: 'stop' });

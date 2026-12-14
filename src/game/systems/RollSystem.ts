@@ -2,7 +2,7 @@ import { CONFIG } from '../config';
 import type { Player } from '../entities/Player';
 import { angleOf, normalize, sub, vec2, fromAngle, type Vec2 } from '../math/vec2';
 import type { World } from '../World';
-import { cancelAttack } from './AttackSystem';
+import { clearAttackOrders } from './AttackSystem';
 import { resolveStatic } from './CollisionSystem';
 import { effectiveCooldown } from './cooldowns';
 import { stopUnit } from './MovementSystem';
@@ -20,7 +20,7 @@ export function tryRoll(world: World, target: Vec2 | null): boolean {
   const R = CONFIG.roll;
   const toward = target ? sub(target, p.pos) : vec2(0, 0);
   const dir = toward.x !== 0 || toward.y !== 0 ? normalize(toward) : fromAngle(p.facing);
-  cancelAttack(p);
+  clearAttackOrders(p);
   stopUnit(p);
   const cd = effectiveCooldown(R.cooldownSec, world.rules);
   p.roll = { t: R.durationSec, iframes: R.iframeSec, dir, cooldown: cd, cooldownTotal: Math.max(cd, 1e-6) };

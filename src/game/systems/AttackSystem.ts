@@ -96,6 +96,34 @@ export function cancelAttack(p: Player): void {
   a.auto = false;
 }
 
+/** Drops every attack order, including an attack-move in progress. */
+export function clearAttackOrders(p: Player): void {
+  cancelAttack(p);
+  p.attack.moveDest = null;
+}
+
+/** The living enemy nearest `point`, within `radius` (to its edge), or null. */
+export function nearestEnemyTo(point: Vec2, radius: number, enemies: readonly Enemy[]): Enemy | null {
+  return findAutoTarget(point, radius, enemies);
+}
+
+/**
+ * League-style attack-move. If an enemy is near the clicked point, attack it
+ * (chasing into range). Otherwise walk to the point and fight whatever comes
+ * into range on the way.
+ */
+export function orderAttackMove(world: World, dest: Vec2): void {
+  const p = world.player;
+  clearAttackOrders(p);
+  const near = nearestEnemyTo(dest, CONFIG.input.attackMoveClickRadius, world.enemies);
+  if (near) {
+    orderAttack(p, near.id);
+    return;
+  }
+  p.attack.moveDest = dest;
+  issueMove(p, dest, world.statics);
+}
+
 /** Applies damage and reports it. Returns true if the enemy died. */
 export function damageEnemy(world: World, e: Enemy, amount: number, crit = false, pellets = 1): boolean {
   if (!e.alive) return false;
@@ -164,6 +192,22 @@ export function updatePlayerAttack(world: World, dt: number): void {
     // Target died or vanished: an unfinished windup is refunded.
     cancelAttack(p);
     target = undefined;
+  }
+
+  if (!target && a.moveDest !== null) {
+    const t = findAutoTarget(p.pos, p.attackRange, world.enemies);
+    if (t) {
+      // Engage: a committed attack (it chases), and the walk resumes afterwards.
+      a.targetId = t.id;
+      a.auto = false;
+      a.repathIn = 0;
+      target = t;
+    } else if (p.pathIndex >= p.path.length) {
+      const dest = a.moveDest;
+      if (Math.hypot(dest.x - p.pos.x, dest.y - p.pos.y) < 8) a.moveDest = null;
+      // Back on the road after a fight.
+      else issueMove(p, dest, world.statics);
+    }
   }
 
   if (!target && world.rules.autoAttack && isIdle(p)) {

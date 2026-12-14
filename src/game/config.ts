@@ -135,6 +135,8 @@ export const CONFIG = {
     /** How long a command waits in the buffer while the player can't act. */
     bufferWindowMs: 250,
     edgePanMarginPx: 16,
+    /** Attack-move on the ground targets the enemy nearest the click within this radius (world units). */
+    attackMoveClickRadius: 260,
   },
 
   camera: {

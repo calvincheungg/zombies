@@ -16,6 +16,11 @@ export interface PlayerAttack {
   windup: number | null;
   /** Countdown to the next chase re-path. */
   repathIn: number;
+  /**
+   * Attack-move destination. While set, the player walks here and engages
+   * the nearest enemy that comes into range, then carries on.
+   */
+  moveDest: Vec2 | null;
 }
 
 export interface RollState {
@@ -111,7 +116,7 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     roll: { t: 0, iframes: 0, dir: ZERO, cooldown: 0, cooldownTotal: 1 },
     weapon: { shells: CONFIG.weapon.shells, maxShells: CONFIG.weapon.shells, reloading: null },
     inputDir: ZERO,
-    attack: { targetId: null, auto: false, cooldown: 0, windup: null, repathIn: 0 },
+    attack: { targetId: null, auto: false, cooldown: 0, windup: null, repathIn: 0, moveDest: null },
     gold: c.startingGold,
     upgrades: {},
   };
@@ -124,4 +129,4 @@ export const hasInputDir = (p: Player): boolean => p.inputDir.x !== 0 || p.input
 
 /** Not moving, not attacking, not steering with WASD. */
 export const isIdle = (p: Player): boolean =>
-  p.pathIndex >= p.path.length && !hasInputDir(p) && p.attack.targetId === null;
+  p.pathIndex >= p.path.length && !hasInputDir(p) && p.attack.targetId === null && p.attack.moveDest === null;
