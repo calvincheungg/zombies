@@ -30,6 +30,10 @@ export const emptyGrey = (): GreyHealth => ({ hp: 0, pool: 0, timer: 0, kills: 0
 export function damagePlayer(world: World, amount: number): number {
   const p = world.player;
   if (!p.alive) return 0;
+  if (p.roll.iframes > 0) {
+    world.events.push({ type: 'playerDodged' });
+    return 0;
+  }
   const dealt = world.rules.invulnerable ? 0 : Math.min(amount, p.hp);
   world.events.push({ type: 'playerHit', amount: dealt });
   if (dealt <= 0) return 0;

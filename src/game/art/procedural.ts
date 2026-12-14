@@ -96,20 +96,123 @@ export function buildPlayer(): THREE.Group {
   lantern.add(anchor);
   body.add(lantern);
 
-  // Left arm with a sawn-off shotgun
+  // Left arm with the double-barrelled shotgun
   const lArm = mesh(new THREE.BoxGeometry(0.09, 0.09, 0.32), coat, -0.27, 0.98, 0.1);
   lArm.rotation.x = 0.3;
   body.add(lArm);
-  const barrel = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), iron, -0.25, 0.9, 0.4);
-  barrel.rotation.x = Math.PI / 2;
-  body.add(barrel);
-  body.add(mesh(new THREE.BoxGeometry(0.07, 0.1, 0.2), mat(PALETTE.wood), -0.25, 0.87, 0.08));
-  const muzzle = new THREE.Object3D();
-  muzzle.name = 'muzzleAnchor';
-  muzzle.position.set(-0.25, 0.9, 0.66);
-  body.add(muzzle);
+  const gun = buildShotgun();
+  gun.position.set(-0.25, 0.9, 0.12);
+  gun.scale.setScalar(1.15);
+  body.add(gun);
 
   return root;
+}
+
+/**
+ * Double-barrelled coach gun with external hammers: blued barrels, carved
+ * walnut, engraved brass side plates with filigree and a silver cross inlay.
+ * Origin at the trigger, forward +z. Exposes `muzzleAnchor`.
+ */
+export function buildShotgun(): THREE.Group {
+  const g = new THREE.Group();
+  const blued = mat(0x1b1d26, { metalness: 0.75, roughness: 0.35 });
+  const brass = mat(0xb8892f, { metalness: 0.85, roughness: 0.3 });
+  const silver = mat(0xd8d4cc, { metalness: 0.9, roughness: 0.25 });
+  const walnut = mat(0x5a3320, { roughness: 0.65 });
+  const walnutDark = mat(0x3a2015, { roughness: 0.7 });
+
+  // Side-by-side barrels with a top rib
+  for (const x of [-0.023, 0.023]) {
+    const b = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.52, 8), blued, x, 0.03, 0.36);
+    b.rotation.x = Math.PI / 2;
+    g.add(b);
+    // Dark bore at the muzzle
+    const bore = mesh(new THREE.CircleGeometry(0.014, 8), mat(0x050407), x, 0.03, 0.621, false);
+    g.add(bore);
+  }
+  g.add(mesh(new THREE.BoxGeometry(0.014, 0.012, 0.5), blued, 0, 0.056, 0.36));
+  g.add(mesh(new THREE.SphereGeometry(0.008, 6, 4), brass, 0, 0.066, 0.6));
+  // Brass barrel bands
+  for (const z of [0.25, 0.47, 0.6]) {
+    g.add(mesh(new THREE.BoxGeometry(0.098, 0.052, 0.016), brass, 0, 0.03, z));
+  }
+  // Wooden forend with a brass tip
+  g.add(mesh(new THREE.BoxGeometry(0.062, 0.034, 0.21), walnut, 0, -0.004, 0.22));
+  g.add(mesh(new THREE.BoxGeometry(0.064, 0.036, 0.014), brass, 0, -0.004, 0.33));
+
+  // Receiver with engraved brass side plates
+  g.add(mesh(new THREE.BoxGeometry(0.074, 0.078, 0.13), blued, 0, 0.022, 0.045));
+  for (const side of [-1, 1]) {
+    const x = side * 0.039;
+    g.add(mesh(new THREE.BoxGeometry(0.004, 0.06, 0.1), brass, x, 0.022, 0.045));
+    // Filigree scrolls
+    for (const [z, y] of [[0.015, 0.035], [0.075, 0.01]] as const) {
+      const scroll = mesh(new THREE.TorusGeometry(0.013, 0.0028, 4, 10, Math.PI * 1.5), silver, x + side * 0.003, y, z, false);
+      scroll.rotation.y = Math.PI / 2;
+      scroll.rotation.x = side * 0.8;
+      g.add(scroll);
+    }
+    // Silver cross inlay
+    g.add(mesh(new THREE.BoxGeometry(0.003, 0.03, 0.007), silver, x + side * 0.003, 0.022, 0.045, false));
+    g.add(mesh(new THREE.BoxGeometry(0.003, 0.007, 0.022), silver, x + side * 0.003, 0.028, 0.045, false));
+    // External hammer, cocked back, with a spur
+    const hammer = new THREE.Group();
+    hammer.position.set(side * 0.022, 0.06, -0.005);
+    hammer.rotation.x = -0.55;
+    hammer.add(mesh(new THREE.BoxGeometry(0.013, 0.045, 0.016), blued, 0, 0.02, 0));
+    hammer.add(mesh(new THREE.BoxGeometry(0.013, 0.01, 0.022), brass, 0, 0.044, -0.006));
+    g.add(hammer);
+  }
+
+  // Trigger guard and twin triggers
+  const guard = mesh(new THREE.TorusGeometry(0.026, 0.005, 4, 12), brass, 0, -0.03, 0.02);
+  guard.rotation.y = Math.PI / 2;
+  guard.scale.set(1, 0.8, 1.3);
+  g.add(guard);
+  for (const z of [0.012, 0.03]) {
+    const t = mesh(new THREE.BoxGeometry(0.008, 0.028, 0.006), silver, 0, -0.03, z);
+    t.rotation.x = 0.3;
+    g.add(t);
+  }
+
+  // Carved stock: a side profile extruded across the gun
+  const profile = new THREE.Shape();
+  profile.moveTo(0, 0.055);
+  profile.lineTo(-0.09, 0.04);
+  profile.lineTo(-0.2, 0.05);
+  profile.lineTo(-0.33, 0.068);
+  profile.lineTo(-0.345, -0.065);
+  profile.lineTo(-0.22, -0.075);
+  profile.lineTo(-0.1, -0.035);
+  profile.quadraticCurveTo(-0.055, -0.07, -0.02, -0.03);
+  profile.lineTo(0, -0.018);
+  profile.closePath();
+  const stockWidth = 0.05;
+  const stockGeo = new THREE.ExtrudeGeometry(profile, { depth: stockWidth, bevelEnabled: false });
+  stockGeo.rotateY(-Math.PI / 2);
+  stockGeo.translate(stockWidth / 2, 0, 0);
+  g.add(mesh(stockGeo, walnut, 0, 0.004, -0.017));
+  // Carved panel, brass butt plate and silver conchos
+  for (const side of [-1, 1]) {
+    const panel = mesh(new THREE.BoxGeometry(0.004, 0.06, 0.13), walnutDark, side * 0.026, 0.006, -0.235);
+    panel.rotation.x = -0.05;
+    g.add(panel);
+    const diamond = mesh(new THREE.BoxGeometry(0.004, 0.026, 0.026), brass, side * 0.029, 0.006, -0.235, false);
+    diamond.rotation.x = Math.PI / 4;
+    g.add(diamond);
+    const concho = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 8), silver, side * 0.028, 0.03, -0.12, false);
+    concho.rotation.z = Math.PI / 2;
+    g.add(concho);
+  }
+  const butt = mesh(new THREE.BoxGeometry(0.054, 0.138, 0.012), brass, 0, 0.005, -0.36);
+  butt.rotation.x = 0.1;
+  g.add(butt);
+
+  const muzzle = new THREE.Object3D();
+  muzzle.name = 'muzzleAnchor';
+  muzzle.position.set(0, 0.03, 0.64);
+  g.add(muzzle);
+  return g;
 }
 
 // ---------------------------------------------------------------- Graveyard props

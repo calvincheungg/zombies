@@ -12,7 +12,6 @@ export function DebugOverlay() {
       <div>waypoints {d.waypointsLeft}</div>
       <div>buffered {d.bufferedCommand}</div>
       <div>attack {d.attack}</div>
-      <div>zoom {d.zoom}</div>
       <div>draw calls {d.drawCalls}</div>
     </div>
   );

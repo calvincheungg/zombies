@@ -13,13 +13,19 @@ export interface GreyHealthUi {
   draining: boolean;
 }
 
+export interface WeaponUi {
+  shells: number;
+  maxShells: number;
+  /** Reload progress 0–1, or null when not reloading. */
+  reloadFrac: number | null;
+}
+
 export interface DebugInfo {
   fps: number;
   tick: number;
   playerX: number;
   playerY: number;
   waypointsLeft: number;
-  zoom: number;
   drawCalls: number;
   bufferedCommand: string;
   attack: string;
@@ -36,6 +42,7 @@ export interface GameUiState {
   hp: number;
   maxHp: number;
   grey: GreyHealthUi;
+  weapon: WeaponUi;
   unitCount: number;
   gold: number;
   /** Upgrade levels as JSON (id → level), so the store can compare snapshots cheaply. */
@@ -51,6 +58,7 @@ export const useGameStore = create<GameUiState>()(() => ({
   hp: 0,
   maxHp: 1,
   grey: { hp: 0, timer: 0, windowSec: 1, kills: 0, killsNeeded: 1, draining: false },
+  weapon: { shells: 2, maxShells: 2, reloadFrac: null },
   unitCount: 0,
   gold: 0,
   upgrades: '{}',
@@ -61,7 +69,6 @@ export const useGameStore = create<GameUiState>()(() => ({
     playerX: 0,
     playerY: 0,
     waypointsLeft: 0,
-    zoom: 0,
     drawCalls: 0,
     bufferedCommand: '-',
     attack: '-',

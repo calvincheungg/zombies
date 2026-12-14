@@ -12,6 +12,7 @@ export const STAT_KEYS = [
   'attackDamage',
   'attackSpeed',
   'attackRange',
+  'reloadTime',
   'critChance',
   'critDamage',
 ] as const;
@@ -48,6 +49,7 @@ export const STAT_LABELS: Readonly<Record<StatKey, { label: string; format(v: nu
   attackDamage: { label: 'Attack damage', format: (v) => `${Math.round(v)}` },
   attackSpeed: { label: 'Attack speed', format: (v) => `${v.toFixed(2)}/s` },
   attackRange: { label: 'Attack range', format: (v) => `${Math.round(v)}` },
+  reloadTime: { label: 'Reload time', format: (v) => `${v.toFixed(2)}s` },
   critChance: { label: 'Crit chance', format: asPercent, fraction: true },
   critDamage: { label: 'Crit damage', format: asPercent, fraction: true },
 };

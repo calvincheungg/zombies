@@ -14,7 +14,10 @@ import { CONFIG, RENDER_SCALE, TICK_MS, TICK_SEC } from './config';
 import { EnemyView } from './entities/EnemyView';
 import { canAct, isIdle } from './entities/Player';
 import { PlayerView } from './entities/PlayerView';
+import { Sfx } from './audio/Sfx';
 import { ClickMarkerPool } from './fx/ClickMarker';
+import { CooldownRing } from './fx/CooldownRing';
+import { RangeIndicator } from './fx/RangeIndicator';
 import { DamageNumbers } from './fx/DamageNumbers';
 import { cursorCss, type CursorKind } from './fx/cursors';
 import { createSceneLighting, FlickerLight, type SceneLighting } from './fx/lighting';
@@ -28,9 +31,10 @@ import { generateArena } from './map/arena';
 import { buildArenaView } from './map/arenaView';
 import { add, fromAngle, ZERO, type Vec2 } from './math/vec2';
 import { Rng } from './rng';
-import { CURSOR_PX, type GameSettings } from './settings';
+import { CURSOR_PX, volumesOf, type GameSettings } from './settings';
 import { blockPlayerByUnits, updateEnemies } from './systems/AISystem';
-import { cancelAttack, findAutoTarget, orderAttack, updatePlayerAttack } from './systems/AttackSystem';
+import { cancelAttack, findAutoTarget, orderAttack, startReload, updatePlayerAttack, updateReload } from './systems/AttackSystem';
+import { canRoll, tryRoll, updateRoll } from './systems/RollSystem';
 import { emptyGrey, updatePlayerHealth } from './systems/HealthSystem';
 import { issueMove, stopUnit, updatePlayerMovement } from './systems/MovementSystem';
 import { buyUpgrade, currentStats, refreshPlayerStats } from './upgrades/upgrades';
@@ -59,6 +63,13 @@ export class Game implements GameApi {
   private readonly reticle: TargetReticle;
   private readonly shotFx: ShotFx;
   private readonly numbers: DamageNumbers;
+  private readonly rangeRing: RangeIndicator;
+  private readonly cooldownRing: CooldownRing;
+  private readonly sfx: Sfx;
+  /** Rolls get their own buffer so a move clicked in the same tick can't swallow them. */
+  private readonly rollBuffer = new CommandBuffer<{ target: Vec2 | null }>(Math.round(CONFIG.input.bufferWindowMs / TICK_MS));
+  private showRangeHeld = false;
+  private readonly unlockAudio = (): void => this.sfx.unlock();
   private readonly pathDebug: PathDebugLine;
   private readonly resizeObserver: ResizeObserver;
   private readonly rng = new Rng(777);
@@ -74,7 +85,7 @@ export class Game implements GameApi {
   private fpsFrames = 0;
   private fpsWindowStart = 0;
   private fps = 0;
-  private cameraInput = { pan: ZERO, centerHeld: false, zoomSteps: 0 };
+  private cameraInput = { pan: ZERO, centerHeld: false };
   /** Gold spent on upgrades, refunded by the practice tool's reset. */
   private spentGold = 0;
   private publishedUpgradesKey = '{}';
@@ -116,6 +127,12 @@ export class Game implements GameApi {
     this.reticle = new TargetReticle(this.scene);
     this.shotFx = new ShotFx(this.scene);
     this.numbers = new DamageNumbers(container);
+    this.rangeRing = new RangeIndicator(this.scene);
+    this.cooldownRing = new CooldownRing(this.scene);
+    this.sfx = new Sfx(volumesOf(this.settings));
+    // Browsers only allow audio to start from a user gesture.
+    window.addEventListener('pointerdown', this.unlockAudio);
+    window.addEventListener('keydown', this.unlockAudio);
     this.pathDebug = new PathDebugLine(this.scene);
 
     const { clientWidth: w, clientHeight: h } = container;
@@ -153,6 +170,9 @@ export class Game implements GameApi {
     this.stopLoop?.();
     this.stopLoop = null;
     this.input.dispose();
+    window.removeEventListener('pointerdown', this.unlockAudio);
+    window.removeEventListener('keydown', this.unlockAudio);
+    this.sfx.dispose();
     this.numbers.dispose();
     this.resizeObserver.disconnect();
     this.scene.traverse((obj) => {
@@ -185,6 +205,7 @@ export class Game implements GameApi {
         break;
       case 'applySettings':
         this.settings = cmd.settings;
+        this.sfx.setVolumes(volumesOf(cmd.settings));
         if (!cmd.settings.showDamageNumbers) this.numbers.clear();
         this.applyRules();
         this.input.setWasd(cmd.settings.wasdMovement);
@@ -259,6 +280,7 @@ export class Game implements GameApi {
     const frame = this.input.update(nowMs);
     this.cameraInput = frame.camera;
     this.hoverId = frame.hoverId;
+    this.showRangeHeld = frame.showRange;
   }
 
   /** One fixed 30 Hz simulation step. */
@@ -270,15 +292,24 @@ export class Game implements GameApi {
     // (which keeps only the latest order): a key release or a buy must never be lost.
     for (const cmd of this.pending) {
       if (cmd.type === 'moveDir' || cmd.type === 'buyUpgrade') this.applyCommand(cmd);
+      else if (cmd.type === 'roll') this.rollBuffer.push({ target: cmd.target }, w.tick);
       else this.buffer.push(cmd, w.tick);
     }
     this.pending.length = 0;
+    // A roll pressed just before its cooldown ends still comes out (input buffering).
+    const roll = this.rollBuffer.take(w.tick, canRoll(w.player));
+    if (roll) tryRoll(w, roll.target);
     const cmd = this.buffer.take(w.tick, canAct(w.player));
     if (cmd) this.applyCommand(cmd);
 
-    updatePlayerAttack(w, TICK_SEC);
-    updatePlayerMovement(w.player, TICK_SEC, w.statics);
-    blockPlayerByUnits(w);
+    const rolling = updateRoll(w, TICK_SEC);
+    updateReload(w, TICK_SEC);
+    if (!rolling) {
+      updatePlayerAttack(w, TICK_SEC);
+      updatePlayerMovement(w.player, TICK_SEC, w.statics);
+      // Rolling passes through units; walking doesn't.
+      blockPlayerByUnits(w);
+    }
     updateEnemies(w, TICK_SEC);
     updatePlayerHealth(w.player, TICK_SEC);
   }
@@ -308,10 +339,15 @@ export class Game implements GameApi {
         if (buyUpgrade(p, cmd.upgradeId) === 'ok') this.spentGold += before - p.gold;
         break;
       }
-      // Attack-move, abilities and reload arrive in later phases.
+      case 'reload':
+        startReload(this.world);
+        break;
+      case 'roll':
+        tryRoll(this.world, cmd.target);
+        break;
+      // Attack-move and abilities arrive in later phases.
       case 'attackMove':
       case 'cast':
-      case 'reload':
         break;
       default:
         assertNever(cmd);
@@ -333,6 +369,8 @@ export class Game implements GameApi {
     this.clickMarkers.update(dtSec);
     this.numbers.update(dtSec, this.cameraCtl.camera, this.container.clientWidth, this.container.clientHeight);
     this.shotFx.update(dtSec);
+    this.rangeRing.update(dtSec, this.playerView.renderPos, player.attackRange, this.settings.alwaysShowRange || this.showRangeHeld);
+    this.cooldownRing.update(dtSec, this.playerView.renderPos, player.roll.cooldown, player.roll.cooldownTotal);
     this.reticle.update(dtSec, this.settings.targetIndicator ? this.reticleTarget() : null);
     this.pathDebug.update(player, this.playerView.renderPos, this.debugVisible);
     this.updateCursor();
@@ -383,6 +421,7 @@ export class Game implements GameApi {
       switch (ev.type) {
         case 'shot': {
           this.playerView.onShot();
+          this.sfx.shotgunBlast();
           const target = this.enemyViews.get(ev.targetId);
           const muzzle = this.playerView.muzzleWorld(this.tmpA);
           const aim = target ? target.aimPoint(this.tmpB) : this.tmpB.set(ev.to.x * RENDER_SCALE, 0.7, ev.to.y * RENDER_SCALE);
@@ -412,6 +451,18 @@ export class Game implements GameApi {
           if (this.settings.showDamageNumbers) {
             this.numbers.spawn('gold', `+${ev.amount}g`, this.tmpA.set(ev.at.x * RENDER_SCALE, 0.6, ev.at.y * RENDER_SCALE));
           }
+          break;
+        case 'reloadStart':
+          this.sfx.reloadStart(ev.duration);
+          break;
+        case 'reloadDone':
+          this.sfx.reloadDone();
+          break;
+        case 'roll':
+          this.sfx.roll();
+          break;
+        case 'playerDodged':
+          if (this.settings.showDamageNumbers) this.numbers.spawn('dodge', 'Dodged', this.playerNumberAnchor());
           break;
         case 'zombieSwing':
         case 'zombieWhiff':
@@ -513,6 +564,11 @@ export class Game implements GameApi {
         unitCount,
       });
     }
+    const wp = p.weapon;
+    const reloadFrac = wp.reloading === null ? null : 1 - wp.reloading / p.reloadTime;
+    if (force || state.weapon.shells !== wp.shells || state.weapon.reloadFrac !== reloadFrac) {
+      useGameStore.setState({ weapon: { shells: wp.shells, maxShells: wp.maxShells, reloadFrac } });
+    }
     if (this.debugVisible || force) {
       useGameStore.setState({
         debug: {
@@ -521,7 +577,6 @@ export class Game implements GameApi {
           playerX: Math.round(p.pos.x),
           playerY: Math.round(p.pos.y),
           waypointsLeft: p.path.length - p.pathIndex,
-          zoom: Math.round(this.cameraCtl.zoomLevel),
           drawCalls: this.renderer.info.render.calls,
           bufferedCommand: buffered ? buffered.type : '-',
           attack: p.attack.windup !== null ? 'windup' : p.attack.targetId !== null ? `target ${p.attack.targetId}` : '-',

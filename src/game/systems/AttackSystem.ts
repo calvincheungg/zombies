@@ -29,6 +29,42 @@ export function findAutoTarget(pos: Vec2, range: number, enemies: readonly Enemy
   return best;
 }
 
+/** Starts reloading if there's anything to reload. Returns true if a reload started. */
+export function startReload(world: World): boolean {
+  const p = world.player;
+  const w = p.weapon;
+  if (w.reloading !== null || w.shells >= w.maxShells || p.attack.windup !== null) return false;
+  w.reloading = p.reloadTime;
+  world.events.push({ type: 'reloadStart', duration: p.reloadTime });
+  return true;
+}
+
+/** Reload progress. Moving doesn't interrupt reloading. */
+export function updateReload(world: World, dt: number): void {
+  const w = world.player.weapon;
+  if (w.reloading === null) return;
+  w.reloading -= dt;
+  if (w.reloading <= 1e-9) {
+    w.reloading = null;
+    w.shells = w.maxShells;
+    world.events.push({ type: 'reloadDone' });
+  }
+}
+
+/** The shotgun's signature: every hit stuns and shoves the target away from the shooter. */
+export function applyShotImpact(e: Enemy, from: Vec2): void {
+  const W = CONFIG.weapon;
+  e.stun = Math.max(e.stun, W.stunSec);
+  e.brain.windup = null;
+  if (CONFIG.enemies[e.archetype].knockbackImmune) return;
+  const dx = e.pos.x - from.x;
+  const dy = e.pos.y - from.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const speed = W.knockback / W.knockbackSec;
+  e.knock = { vx: (dx / d) * speed, vy: (dy / d) * speed, t: W.knockbackSec };
+  stopUnit(e);
+}
+
 /** Order an attack on a specific enemy (right-click on a unit). */
 export function orderAttack(p: Player, targetId: EntityId): void {
   const a = p.attack;
@@ -110,8 +146,11 @@ export function updatePlayerAttack(world: World, dt: number): void {
     if (a.windup <= 1e-9) {
       a.windup = null;
       world.events.push({ type: 'shot', from: p.pos, to: target.pos, targetId: target.id });
+      p.weapon.shells--;
       const crit = world.rng.next() < p.critChance;
-      damageEnemy(world, target, p.attackDamage * (crit ? p.critDamage : 1), crit);
+      if (!damageEnemy(world, target, p.attackDamage * (crit ? p.critDamage : 1), crit)) applyShotImpact(target, p.pos);
+      // Break-action: both barrels spent means an automatic reload.
+      if (p.weapon.shells <= 0) startReload(world);
     }
     return;
   }
@@ -133,6 +172,11 @@ export function updatePlayerAttack(world: World, dt: number): void {
 
   if (p.pathIndex < p.path.length) stopUnit(p);
   faceTarget();
+  if (p.weapon.reloading !== null) return;
+  if (p.weapon.shells <= 0) {
+    startReload(world);
+    return;
+  }
   if (a.cooldown <= 0) {
     a.windup = windupTime(p);
     a.cooldown = attackPeriod(p);

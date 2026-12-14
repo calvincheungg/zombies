@@ -6,22 +6,19 @@ import { clamp, vec2, type Vec2 } from '../math/vec2';
 export interface CameraInput {
   /** Pan direction in screen space: x right, y down (−1..1 each). */
   readonly pan: Vec2;
-  /** Space held: snap to the player for as long as it is held. */
+  /** Centre key held: snap to the player for as long as it is held. */
   readonly centerHeld: boolean;
-  /** Wheel notches since the last frame (+ = zoom out). */
-  readonly zoomSteps: number;
 }
 
 /**
- * Angled perspective camera looking "north" (−y world). Locked: follows the
- * player's interpolated position. Unlocked: pans with the screen edges or arrow keys.
+ * Angled perspective camera looking "north" (−y world) from a fixed distance
+ * (no zoom, by design). Locked: follows the player's interpolated position.
+ * Unlocked: pans with the screen edges or arrow keys.
  */
 export class CameraController {
   readonly camera: THREE.PerspectiveCamera;
   locked: boolean = CONFIG.camera.startLocked;
   private focus: Vec2;
-  private zoom: number = CONFIG.camera.zoomDefault;
-  private targetZoom: number = CONFIG.camera.zoomDefault;
   private readonly focus3 = new THREE.Vector3();
 
   constructor(
@@ -38,10 +35,6 @@ export class CameraController {
     return this.focus3;
   }
 
-  get zoomLevel(): number {
-    return this.zoom;
-  }
-
   resize(aspect: number): void {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
@@ -49,10 +42,6 @@ export class CameraController {
 
   update(dtSec: number, playerPos: Vec2, input: CameraInput): void {
     const c = CONFIG.camera;
-    if (input.zoomSteps !== 0) {
-      this.targetZoom = clamp(this.targetZoom + input.zoomSteps * c.zoomStep, c.zoomMin, c.zoomMax);
-    }
-    this.zoom += (this.targetZoom - this.zoom) * (1 - Math.exp(-c.zoomSmoothing * dtSec));
 
     if (this.locked || input.centerHeld) {
       this.focus = playerPos;
@@ -70,7 +59,7 @@ export class CameraController {
     const pitch = THREE.MathUtils.degToRad(CONFIG.camera.pitchDeg);
     const fx = this.focus.x * RENDER_SCALE;
     const fz = this.focus.y * RENDER_SCALE;
-    const d = this.zoom * RENDER_SCALE;
+    const d = CONFIG.camera.distance * RENDER_SCALE;
     this.focus3.set(fx, 0, fz);
     this.camera.position.set(fx, Math.sin(pitch) * d, fz + Math.cos(pitch) * d);
     this.camera.lookAt(this.focus3);

@@ -82,7 +82,13 @@ export class EnemyView {
     this.body.scale.y = 1;
 
     const moving = e.prevPos.x !== e.pos.x || e.prevPos.y !== e.pos.y;
-    if (e.archetype === 'zombie') {
+    if (e.stun > 0 && e.archetype === 'zombie') {
+      // Staggered: rocked back, arms flung, swaying.
+      const k = Math.min(1, e.stun / 0.15);
+      this.body.rotation.x = -0.45 * k;
+      this.body.rotation.z = Math.sin(performance.now() * 0.03) * 0.1 * k;
+      for (const arm of this.arms) arm.rotation.x = -0.6;
+    } else if (e.archetype === 'zombie') {
       const windup = e.brain.windup;
       if (moving) this.walkPhase += dtSec * 7;
       // Shambling lurch, or an arms-up lunge during the swing telegraph.

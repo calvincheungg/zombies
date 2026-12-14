@@ -17,6 +17,8 @@ export interface FrameInput {
   readonly camera: CameraInput;
   /** Enemy under the cursor this frame. */
   readonly hoverId: EntityId | null;
+  /** C held: show attack range. */
+  readonly showRange: boolean;
 }
 
 /**
@@ -27,10 +29,12 @@ export interface FrameInput {
  *   Right-click / hold     move, or attack the unit under the cursor
  *   WASD (option)          direct movement; S then no longer means stop
  *   S (click mode) / H     stop
+ *   C (hold)               show attack range
+ *   T                      reload (R is kept free for abilities)
  *   Y                      toggle camera lock
- *   Space (hold)           centre camera on player
+ *   Space                  roll toward the cursor
+ *   Z (hold)               centre camera on player
  *   Arrows / screen edge   pan camera (when unlocked)
- *   Wheel                  zoom
  *   1 / 2 / 3              practice: dummy at cursor / zombie at cursor / zombie burst
  *   `                      debug overlay
  */
@@ -42,7 +46,6 @@ export class InputManager {
   private lastRepathMs = 0;
   private lastHoldTarget: Vec2 | null = null;
   private lastHoldAttackId: EntityId | null = null;
-  private zoomSteps = 0;
   private wasd = false;
   private lastDir: Vec2 = ZERO;
   private hoverId: EntityId | null = null;
@@ -116,11 +119,10 @@ export class InputManager {
       this.sink.command({ type: 'moveDir', dir });
     }
 
-    const zoomSteps = this.zoomSteps;
-    this.zoomSteps = 0;
     return {
-      camera: { pan: this.panDirection(), centerHeld: this.keys.has('Space'), zoomSteps },
+      camera: { pan: this.panDirection(), centerHeld: this.keys.has('KeyZ') },
       hoverId: this.hoverId,
+      showRange: this.keys.has('KeyC'),
     };
   }
 
@@ -182,9 +184,9 @@ export class InputManager {
     this.mouseInside = true;
   }
 
+  /** No zoom by design; just keep the wheel from scrolling the page. */
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
-    this.zoomSteps += Math.sign(e.deltaY);
   }
 
   private onKeyDown(e: KeyboardEvent): void {
@@ -198,6 +200,12 @@ export class InputManager {
         break;
       case 'KeyH':
         this.sink.command({ type: 'stop' });
+        break;
+      case 'Space':
+        this.sink.command({ type: 'roll', target: this.cursorGround() });
+        break;
+      case 'KeyT':
+        this.sink.command({ type: 'reload' });
         break;
       case 'KeyY':
         this.sink.ui({ type: 'toggleCameraLock' });

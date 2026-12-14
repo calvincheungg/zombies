@@ -18,6 +18,25 @@ export interface PlayerAttack {
   repathIn: number;
 }
 
+export interface RollState {
+  /** Seconds left in the current roll (0 = not rolling). */
+  t: number;
+  /** Seconds of invincibility left. */
+  iframes: number;
+  dir: Vec2;
+  cooldown: number;
+  /** Length of the current cooldown, for the cooldown ring. */
+  cooldownTotal: number;
+}
+
+/** The shotgun's ammo state. */
+export interface PlayerWeapon {
+  shells: number;
+  maxShells: number;
+  /** Seconds left reloading, or null when not reloading. */
+  reloading: number | null;
+}
+
 export interface Player extends MobileUnit {
   readonly kind: 'player';
   hp: number;
@@ -32,6 +51,9 @@ export interface Player extends MobileUnit {
   attackDamage: number;
   critChance: number;
   critDamage: number;
+  reloadTime: number;
+  weapon: PlayerWeapon;
+  roll: RollState;
   /** WASD direction (zero = none). Takes priority over the click path. */
   inputDir: Vec2;
   attack: PlayerAttack;
@@ -50,6 +72,7 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     attackDamage: c.attackDamage,
     attackSpeed: c.attackSpeed,
     attackRange: c.attackRange,
+    reloadTime: c.reloadTime,
     critChance: c.critChance,
     critDamage: c.critDamage,
   };
@@ -76,6 +99,9 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     attackDamage: c.attackDamage,
     critChance: c.critChance,
     critDamage: c.critDamage,
+    reloadTime: c.reloadTime,
+    roll: { t: 0, iframes: 0, dir: ZERO, cooldown: 0, cooldownTotal: 1 },
+    weapon: { shells: CONFIG.weapon.shells, maxShells: CONFIG.weapon.shells, reloading: null },
     inputDir: ZERO,
     attack: { targetId: null, auto: false, cooldown: 0, windup: null, repathIn: 0 },
     gold: c.startingGold,

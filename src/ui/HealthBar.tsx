@@ -8,11 +8,23 @@ export function HealthBar() {
   const hp = useGameStore((s) => s.hp);
   const maxHp = useGameStore((s) => s.maxHp);
   const grey = useGameStore((s) => s.grey);
+  const weapon = useGameStore((s) => s.weapon);
   const pct = (v: number): string => `${(100 * v) / Math.max(1, maxHp)}%`;
   const active = grey.hp > 0.5;
 
   return (
     <div className="hp-wrap">
+      <div className="ammo" title="Shells (T to reload)">
+        {weapon.reloadFrac !== null && <div className="reload-label">Reloading</div>}
+        {Array.from({ length: weapon.maxShells }, (_, i) => (
+          <div key={i} className={`shell ${i < weapon.shells ? '' : 'is-spent'}`} />
+        ))}
+        {weapon.reloadFrac !== null && (
+          <div className="reload-bar">
+            <div className="reload-fill" style={{ width: `${weapon.reloadFrac * 100}%` }} />
+          </div>
+        )}
+      </div>
       <div className="hp-frame">
         <div className="hp-fill" style={{ width: pct(hp) }} />
         <div

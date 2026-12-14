@@ -22,6 +22,10 @@ export interface Enemy extends MobileUnit {
   /** Tick of the last damage taken, for dummy regen. */
   lastDamagedTick: number;
   brain: ZombieBrain;
+  /** Seconds of stun left. */
+  stun: number;
+  /** Knockback velocity (world units/sec) and time left on it. */
+  knock: { vx: number; vy: number; t: number };
 }
 
 export function createEnemy(id: EntityId, archetype: EnemyArchetype, pos: Vec2, tick: number): Enemy {
@@ -46,5 +50,7 @@ export function createEnemy(id: EntityId, archetype: EnemyArchetype, pos: Vec2, 
     lastDamagedTick: tick,
     // Stagger re-paths by id so a burst doesn't all path on the same tick.
     brain: { repathIn: (id % 7) * 0.05, attackCooldown: 0, windup: null },
+    stun: 0,
+    knock: { vx: 0, vy: 0, t: 0 },
   };
 }

@@ -28,15 +28,26 @@ Open the URL Vite prints (normally http://localhost:5173).
 | Right-click / hold | Move, or attack the unit under the cursor |
 | WASD | Move (when enabled in Options; Stop moves to H) |
 | S / H | Stop |
+| Space | Roll toward the cursor (i-frames, 2s cooldown shown at your feet) |
+| C (hold) | Show attack range (or always show it in Options) |
+| T | Reload |
 | Y | Lock / unlock camera |
-| Space (hold) | Centre camera |
+| Z (hold) | Centre camera |
 | Screen edges / arrows | Pan the free camera |
-| Wheel | Zoom |
 | B | Upgrade shop |
 | P | Practice tool panel |
 | 1 / 2 / 3 | Spawn a dummy at the cursor / a zombie at the cursor / a zombie horde |
 | Esc | Options |
 | ` | Debug overlay |
+
+The camera has no zoom, by design.
+
+## The shotgun
+
+A double-barrelled coach gun: two shells, then a reload (`reloadTime`, a stat). Every hit
+stuns the target briefly (interrupting a zombie's swing) and knocks it back. Tune it in
+`CONFIG.weapon`, `CONFIG.player.attackSpeed` and `CONFIG.player.reloadTime`. Sounds are
+synthesized in `src/game/audio/Sfx.ts`.
 
 ## Health
 

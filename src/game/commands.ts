@@ -15,7 +15,9 @@ export type GameCommand =
   | { type: 'attackMove'; target: Vec2 }
   | { type: 'cast'; slot: AbilitySlot; target: Vec2 }
   | { type: 'reload' }
-  | { type: 'buyUpgrade'; upgradeId: string };
+  | { type: 'buyUpgrade'; upgradeId: string }
+  /** Roll toward `target` (the cursor), or forward if null. */
+  | { type: 'roll'; target: Vec2 | null };
 
 export type PracticeAction =
   /** `at: null` spawns in front of the player. */

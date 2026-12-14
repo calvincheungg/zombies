@@ -30,7 +30,11 @@ export type GameEvent =
   | { type: 'playerHit'; amount: number }
   | { type: 'playerDied' }
   | { type: 'goldGained'; amount: number; at: Vec2 }
-  | { type: 'greyRecovered'; amount: number };
+  | { type: 'greyRecovered'; amount: number }
+  | { type: 'reloadStart'; duration: number }
+  | { type: 'reloadDone' }
+  | { type: 'roll' }
+  | { type: 'playerDodged' };
 
 /** All simulation state. */
 export interface World {

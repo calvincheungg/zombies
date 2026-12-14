@@ -31,6 +31,7 @@ export function refreshPlayerStats(p: Player): void {
   p.attackRange = s.attackRange;
   p.critChance = Math.min(1, s.critChance);
   p.critDamage = s.critDamage;
+  p.reloadTime = Math.max(0.2, s.reloadTime);
 }
 
 /** The player's current (post-upgrade) stats. */

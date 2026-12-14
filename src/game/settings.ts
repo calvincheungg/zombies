@@ -17,6 +17,13 @@ export interface GameSettings {
   showCrits: boolean;
   /** Stats panel in the bottom-left corner. */
   showStats: boolean;
+  /** Always draw the attack range ring (otherwise hold C). */
+  alwaysShowRange: boolean;
+  /** Volumes, 0–1. */
+  volume: number;
+  volumeWeapon: number;
+  volumeMovement: number;
+  muted: boolean;
   /** Practice tool: abilities ignore cooldowns. Attack speed is not a cooldown and is unaffected. */
   noCooldowns: boolean;
   /** Practice tool: the player takes no damage. */
@@ -32,9 +39,21 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showDamageNumbers: true,
   showCrits: true,
   showStats: true,
+  alwaysShowRange: false,
+  volume: 0.7,
+  volumeWeapon: 1,
+  volumeMovement: 0.8,
+  muted: false,
   noCooldowns: false,
   invulnerable: false,
 };
+
+export const volumesOf = (s: GameSettings): { master: number; weapon: number; movement: number; muted: boolean } => ({
+  master: s.volume,
+  weapon: s.volumeWeapon,
+  movement: s.volumeMovement,
+  muted: s.muted,
+});
 
 export const CURSOR_PX: Readonly<Record<CursorSize, number>> = {
   small: 24,

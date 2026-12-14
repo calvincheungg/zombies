@@ -19,6 +19,7 @@ export function updateEnemies(world: World, dt: number): void {
       if (e.archetype === 'dummy' && e.deadFor >= CONFIG.enemies.dummy.respawnSec) reviveDummy(world, e);
       continue;
     }
+    if (updateImpact(world, e, dt)) continue;
     if (e.archetype === 'dummy') updateDummy(world, e);
     else updateZombie(world, e, dt);
   }
@@ -29,6 +30,25 @@ export function updateEnemies(world: World, dt: number): void {
   separateUnits(world);
 }
 
+/**
+ * Knockback slide and stun. Returns true while the enemy is stunned, which
+ * skips its AI for the tick.
+ */
+function updateImpact(world: World, e: Enemy, dt: number): boolean {
+  if (e.stun <= 0 && e.knock.t <= 0) return false;
+  e.prevPos = e.pos;
+  if (e.knock.t > 0) {
+    const step = Math.min(dt, e.knock.t);
+    e.knock.t -= step;
+    e.pos = resolveStatic(vec2(e.pos.x + e.knock.vx * step, e.pos.y + e.knock.vy * step), e.radius, world.statics);
+  }
+  if (e.stun > 0) {
+    e.stun = Math.max(0, e.stun - dt);
+    return true;
+  }
+  return e.knock.t > 0;
+}
+
 function reviveDummy(world: World, e: Enemy): void {
   e.alive = true;
   e.hp = e.maxHp;
@@ -36,6 +56,8 @@ function reviveDummy(world: World, e: Enemy): void {
   e.prevPos = e.home;
   e.deadFor = 0;
   e.lastDamagedTick = world.tick;
+  e.stun = 0;
+  e.knock = { vx: 0, vy: 0, t: 0 };
 }
 
 function updateDummy(world: World, e: Enemy): void {
@@ -115,10 +137,12 @@ export function separateUnits(world: World): void {
       if (!bStatic) b.pos = vec2(b.pos.x + nx * push * (aStatic ? 2 : 1), b.pos.y + ny * push * (aStatic ? 2 : 1));
     }
   }
+  // A rolling player passes through the horde without shoving it.
+  const rolling = p.roll.t > 0;
   for (const e of living) {
     if (e.archetype === 'zombie') {
       const gap = edgeGap(e, p);
-      if (gap < 0) {
+      if (gap < 0 && !rolling) {
         const d = distance(e.pos, p.pos) || 0.001;
         const k = (e.radius + p.radius) / d;
         e.pos = vec2(p.pos.x + (e.pos.x - p.pos.x) * k, p.pos.y + (e.pos.y - p.pos.y) * k);

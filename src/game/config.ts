@@ -29,8 +29,8 @@ export const CONFIG = {
     startingGold: 0,
     /** Basic attack (shotgun). Range is measured to the target's edge, as in League. */
     attackRange: 500,
-    /** Attacks per second. */
-    attackSpeed: 0.9,
+    /** Attacks per second: the time between shots is 1 / attackSpeed. */
+    attackSpeed: 0.75,
     /** Share of the attack period spent winding up. Moving during windup cancels the shot. */
     windupFraction: 0.25,
     attackDamage: 60,
@@ -38,8 +38,31 @@ export const CONFIG = {
     critChance: 0.1,
     /** Damage multiplier on a crit. */
     critDamage: 1.75,
+    /** Seconds to reload both barrels. A stat, so upgrades can shorten it. */
+    reloadTime: 1.7,
     /** How often a chasing attack order re-paths toward a moving target. */
     chaseRepathSec: 0.2,
+  },
+
+  /** Every character's roll (Space): a dash toward the cursor with invincibility frames. */
+  roll: {
+    distance: 300,
+    durationSec: 0.32,
+    /** Invincible for this long from the start of the roll. */
+    iframeSec: 0.32,
+    cooldownSec: 2,
+  },
+
+  /** The double-barrelled shotgun. */
+  weapon: {
+    /** Shells per reload (two barrels). */
+    shells: 2,
+    /** Every hit briefly stuns: the target stops, and a zombie's swing is interrupted. */
+    stunSec: 0.3,
+    /** Distance a hit shoves the target, in world units. */
+    knockback: 45,
+    /** How long the shove takes. */
+    knockbackSec: 0.12,
   },
 
   enemies: {
@@ -50,6 +73,8 @@ export const CONFIG = {
       /** Seconds without damage before a dummy heals to full. */
       regenDelaySec: 4,
       respawnSec: 2.5,
+      /** Dummies are bolted down: they get stunned but not pushed. */
+      knockbackImmune: true,
       /** Gold per kill. Dummies pay nothing; use the practice tool's gold button. */
       gold: 0,
     },
@@ -68,6 +93,7 @@ export const CONFIG = {
       damage: 60,
       repathSec: 0.5,
       corpseSec: 1.6,
+      knockbackImmune: false,
       gold: 15,
     },
   },
@@ -107,13 +133,8 @@ export const CONFIG = {
     fovDeg: 38,
     /** Angle of the view above the ground plane. */
     pitchDeg: 56,
-    /** Distance from the focus point to the camera, in world units. */
-    zoomMin: 900,
-    zoomMax: 2100,
-    zoomDefault: 1450,
-    zoomStep: 150,
-    /** Exponential smoothing rate for zoom (higher = snappier). */
-    zoomSmoothing: 14,
+    /** Fixed distance from the focus point to the camera, in world units. There is no zoom. */
+    distance: 1650,
     /** Edge/arrow-key pan speed in world units per second. */
     panSpeed: 2200,
     startLocked: true,

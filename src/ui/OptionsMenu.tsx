@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { CursorSize } from '../game/settings';
 import { useSettingsStore } from '../state/store';
+import { Slider } from './Slider';
 import { Toggle } from './Toggle';
 
 const SIZES: ReadonlyArray<readonly [CursorSize, string]> = [
@@ -56,6 +57,12 @@ export function OptionsMenu({ open, onClose }: { open: boolean; onClose(): void 
           onChange={(v) => update({ hoverHighlight: v })}
         />
         <Toggle
+          label="Always show attack range"
+          hint="Otherwise hold C to show it."
+          checked={settings.alwaysShowRange}
+          onChange={(v) => update({ alwaysShowRange: v })}
+        />
+        <Toggle
           label="Show damage numbers"
           hint="Damage dealt and taken, grey health recovered, gold."
           checked={settings.showDamageNumbers}
@@ -89,6 +96,12 @@ export function OptionsMenu({ open, onClose }: { open: boolean; onClose(): void 
             ))}
           </div>
         </div>
+
+        <div className="opt-section">Audio</div>
+        <Slider label="Master" value={settings.volume} disabled={settings.muted} onChange={(v) => update({ volume: v })} />
+        <Slider label="Weapon" hint="Shots and reloads" value={settings.volumeWeapon} disabled={settings.muted} onChange={(v) => update({ volumeWeapon: v })} />
+        <Slider label="Movement" hint="Rolls" value={settings.volumeMovement} disabled={settings.muted} onChange={(v) => update({ volumeMovement: v })} />
+        <Toggle label="Mute all" checked={settings.muted} onChange={(v) => update({ muted: v })} />
 
         <button className="hud-pill is-on modal-close" onClick={onClose}>
           Close <kbd>Esc</kbd>

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ANCHORS, createModel } from '../art/manifest';
-import { RENDER_SCALE } from '../config';
+import { CONFIG, RENDER_SCALE } from '../config';
 import { MaterialTint } from '../fx/MaterialTint';
 import { facingToRotationY, lerp, type Vec2 } from '../math/vec2';
 import type { Player } from './Player';
@@ -45,7 +45,20 @@ export class PlayerView {
     this.recoil = Math.max(0, this.recoil - dtSec * 8);
     this.body.position.z = -this.recoil * 0.08;
     this.hurt = Math.max(0, this.hurt - dtSec * 4);
-    this.tint.apply(0xff1020, this.hurt * 0.7);
+
+    // Roll: a forward tumble around the hips, crouched low.
+    const r = player.roll;
+    if (r.t > 0) {
+      const k = 1 - r.t / CONFIG.roll.durationSec;
+      this.body.rotation.x = k * Math.PI * 2;
+      this.body.position.y = 0.45 * Math.sin(k * Math.PI) * 0.3;
+      this.body.scale.setScalar(1 - 0.25 * Math.sin(k * Math.PI));
+    } else {
+      this.body.scale.setScalar(1);
+    }
+    // I-frames glow a pale moonlight; damage flashes red.
+    if (r.iframes > 0) this.tint.apply(0x9db0e6, 0.45);
+    else this.tint.apply(0xff1020, this.hurt * 0.7);
   }
 
   onShot(): void {
