@@ -51,6 +51,16 @@ export const UPGRADES: readonly UpgradeDef[] = [
     perLevel: [{ stat: 'attackRange', flat: 40 }],
   },
   {
+    id: 'hollowPoint',
+    name: 'Hollow Point',
+    flavor: 'Some shells are carved with a cross.',
+    category: 'offense',
+    maxLevel: 5,
+    baseCost: 130,
+    costPerLevel: 70,
+    perLevel: [{ stat: 'critChance', flat: 0.08 }],
+  },
+  {
     id: 'ironHeart',
     name: 'Iron Heart',
     flavor: 'A cage of iron about the ribs.',

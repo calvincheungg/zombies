@@ -5,6 +5,7 @@ import { createPlayer, type Player } from './entities/Player';
 import { NavGrid } from './map/NavGrid';
 import type { ArenaLayout, Bounds, Obstacle } from './map/types';
 import type { Vec2 } from './math/vec2';
+import { Rng } from './rng';
 
 /** Map data that never changes during a run. */
 export interface StaticWorld {
@@ -23,7 +24,7 @@ export interface SimRules {
 /** Things that happened during a tick, for the render side (FX, sounds) to react to. */
 export type GameEvent =
   | { type: 'shot'; from: Vec2; to: Vec2; targetId: EntityId }
-  | { type: 'damage'; targetId: EntityId; amount: number; killed: boolean }
+  | { type: 'damage'; targetId: EntityId; amount: number; killed: boolean; crit: boolean }
   | { type: 'zombieSwing'; id: EntityId }
   | { type: 'zombieWhiff'; id: EntityId }
   | { type: 'playerHit'; amount: number }
@@ -41,6 +42,8 @@ export interface World {
   rules: SimRules;
   /** Filled during ticks, drained by the renderer each frame. */
   events: GameEvent[];
+  /** Simulation randomness (crits). Seeded so runs and tests are reproducible. */
+  readonly rng: Rng;
   nextEntityId: EntityId;
 }
 
@@ -59,6 +62,7 @@ export function createWorld(layout: ArenaLayout, rules?: Partial<SimRules>): Wor
     enemies: [],
     rules: { autoAttack: true, noCooldowns: false, invulnerable: false, ...rules },
     events: [],
+    rng: new Rng(layout.seed ^ 0x5eed),
     nextEntityId: 2,
   };
 }

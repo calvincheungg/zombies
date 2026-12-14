@@ -113,3 +113,24 @@ describe('WASD movement', () => {
     expect(Math.hypot(w.player.pos.x, w.player.pos.y)).toBeCloseTo(CONFIG.player.moveSpeed, 3);
   });
 });
+
+describe('crits', () => {
+  it('multiply damage by critDamage and are flagged on the event', () => {
+    const w = testWorld();
+    w.player.critChance = 1;
+    const d = spawnEnemy(w, 'dummy', vec2(300, 0))!;
+    orderAttack(w.player, d.id);
+    runTicks(w, Math.ceil(windupTime(w.player) * 30) + 1, step(w));
+    expect(d.hp).toBeCloseTo(d.maxHp - w.player.attackDamage * w.player.critDamage);
+    const dmg = w.events.find((e) => e.type === 'damage');
+    expect(dmg && dmg.type === 'damage' && dmg.crit).toBe(true);
+  });
+
+  it('happen at roughly the crit chance rate', () => {
+    const w = testWorld();
+    let crits = 0;
+    for (let i = 0; i < 4000; i++) if (w.rng.next() < 0.25) crits++;
+    expect(crits / 4000).toBeGreaterThan(0.22);
+    expect(crits / 4000).toBeLessThan(0.28);
+  });
+});

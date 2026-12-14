@@ -12,6 +12,8 @@ export const STAT_KEYS = [
   'attackDamage',
   'attackSpeed',
   'attackRange',
+  'critChance',
+  'critDamage',
 ] as const;
 export type StatKey = (typeof STAT_KEYS)[number];
 export type Stats = Record<StatKey, number>;
@@ -35,14 +37,19 @@ export function computeStats(base: Stats, mods: readonly StatModifier[]): Stats 
   return out;
 }
 
-export const STAT_LABELS: Readonly<Record<StatKey, { label: string; format(v: number): string }>> = {
+const asPercent = (v: number): string => `${Math.round(v * 100)}%`;
+
+/** `fraction` stats store 0.1 for 10% and display flat bonuses as percentages. */
+export const STAT_LABELS: Readonly<Record<StatKey, { label: string; format(v: number): string; fraction?: true }>> = {
   maxHp: { label: 'Health', format: (v) => `${Math.round(v)}` },
   hpRegen: { label: 'Health regen', format: (v) => `${v.toFixed(1)}/s` },
-  greyFraction: { label: 'Recoverable damage', format: (v) => `${Math.round(v * 100)}%` },
+  greyFraction: { label: 'Recoverable damage', format: asPercent, fraction: true },
   moveSpeed: { label: 'Move speed', format: (v) => `${Math.round(v)}` },
   attackDamage: { label: 'Attack damage', format: (v) => `${Math.round(v)}` },
   attackSpeed: { label: 'Attack speed', format: (v) => `${v.toFixed(2)}/s` },
   attackRange: { label: 'Attack range', format: (v) => `${Math.round(v)}` },
+  critChance: { label: 'Crit chance', format: asPercent, fraction: true },
+  critDamage: { label: 'Crit damage', format: asPercent, fraction: true },
 };
 
 /** Human-readable text for one modifier, e.g. "+8 Attack damage" or "+10% Attack speed". */
@@ -51,7 +58,7 @@ export function describeModifier(m: StatModifier): string {
   const label = STAT_LABELS[m.stat].label;
   if (m.flat) {
     // Fraction stats read better as percentages.
-    const v = m.stat === 'greyFraction' ? `${Math.round(m.flat * 100)}%` : `${m.flat}`;
+    const v = STAT_LABELS[m.stat].fraction ? asPercent(m.flat) : `${m.flat}`;
     parts.push(`${m.flat > 0 ? '+' : ''}${v} ${label}`);
   }
   if (m.percent) parts.push(`${m.percent > 0 ? '+' : ''}${Math.round(m.percent * 100)}% ${label}`);

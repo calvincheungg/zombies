@@ -11,7 +11,10 @@ export function testWorld(rules: Partial<SimRules> = {}, obstacles: Obstacle[] =
     obstacles,
     props: [],
   };
-  return createWorld(layout, { autoAttack: false, noCooldowns: false, invulnerable: false, ...rules });
+  const world = createWorld(layout, { autoAttack: false, noCooldowns: false, invulnerable: false, ...rules });
+  // No crits by default, so damage assertions are exact. Crit tests turn it back on.
+  world.player.critChance = 0;
+  return world;
 }
 
 /** Run `n` ticks of `fn` at 30 Hz. */

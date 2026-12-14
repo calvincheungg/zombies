@@ -11,6 +11,12 @@ export interface GameSettings {
   /** Tint enemies under the cursor. */
   hoverHighlight: boolean;
   cursorSize: CursorSize;
+  /** Floating numbers for damage dealt and taken, healing and gold. */
+  showDamageNumbers: boolean;
+  /** Make critical hits stand out (bigger, gold, with "!"). */
+  showCrits: boolean;
+  /** Stats panel in the bottom-left corner. */
+  showStats: boolean;
   /** Practice tool: abilities ignore cooldowns. Attack speed is not a cooldown and is unaffected. */
   noCooldowns: boolean;
   /** Practice tool: the player takes no damage. */
@@ -23,6 +29,9 @@ export const DEFAULT_SETTINGS: GameSettings = {
   targetIndicator: true,
   hoverHighlight: true,
   cursorSize: 'medium',
+  showDamageNumbers: true,
+  showCrits: true,
+  showStats: true,
   noCooldowns: false,
   invulnerable: false,
 };

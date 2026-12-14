@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { GameApi } from '../game/commands';
 import { DEFAULT_SETTINGS, type GameSettings } from '../game/settings';
-import type { Stats } from '../game/stats';
+import { STAT_KEYS, type Stats } from '../game/stats';
 
 export interface GreyHealthUi {
   hp: number;
@@ -54,7 +54,7 @@ export const useGameStore = create<GameUiState>()(() => ({
   unitCount: 0,
   gold: 0,
   upgrades: '{}',
-  stats: { maxHp: 0, hpRegen: 0, greyFraction: 0, moveSpeed: 0, attackDamage: 0, attackSpeed: 0, attackRange: 0 },
+  stats: Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Stats,
   debug: {
     fps: 0,
     tick: 0,

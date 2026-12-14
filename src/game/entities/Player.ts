@@ -30,6 +30,8 @@ export interface Player extends MobileUnit {
   attackRange: number;
   attackSpeed: number;
   attackDamage: number;
+  critChance: number;
+  critDamage: number;
   /** WASD direction (zero = none). Takes priority over the click path. */
   inputDir: Vec2;
   attack: PlayerAttack;
@@ -48,6 +50,8 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     attackDamage: c.attackDamage,
     attackSpeed: c.attackSpeed,
     attackRange: c.attackRange,
+    critChance: c.critChance,
+    critDamage: c.critDamage,
   };
   return {
     kind: 'player',
@@ -70,6 +74,8 @@ export function createPlayer(id: EntityId, spawn: Vec2): Player {
     attackRange: c.attackRange,
     attackSpeed: c.attackSpeed,
     attackDamage: c.attackDamage,
+    critChance: c.critChance,
+    critDamage: c.critDamage,
     inputDir: ZERO,
     attack: { targetId: null, auto: false, cooldown: 0, windup: null, repathIn: 0 },
     gold: c.startingGold,

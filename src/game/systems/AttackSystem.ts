@@ -56,7 +56,7 @@ export function cancelAttack(p: Player): void {
 }
 
 /** Applies damage and reports it. Returns true if the enemy died. */
-export function damageEnemy(world: World, e: Enemy, amount: number): boolean {
+export function damageEnemy(world: World, e: Enemy, amount: number, crit = false): boolean {
   if (!e.alive) return false;
   e.hp = Math.max(0, e.hp - amount);
   e.lastDamagedTick = world.tick;
@@ -72,7 +72,7 @@ export function damageEnemy(world: World, e: Enemy, amount: number): boolean {
       world.events.push({ type: 'goldGained', amount: bounty, at: e.pos });
     }
   }
-  world.events.push({ type: 'damage', targetId: e.id, amount, killed });
+  world.events.push({ type: 'damage', targetId: e.id, amount, killed, crit });
   return killed;
 }
 
@@ -110,7 +110,8 @@ export function updatePlayerAttack(world: World, dt: number): void {
     if (a.windup <= 1e-9) {
       a.windup = null;
       world.events.push({ type: 'shot', from: p.pos, to: target.pos, targetId: target.id });
-      damageEnemy(world, target, p.attackDamage);
+      const crit = world.rng.next() < p.critChance;
+      damageEnemy(world, target, p.attackDamage * (crit ? p.critDamage : 1), crit);
     }
     return;
   }

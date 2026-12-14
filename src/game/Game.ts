@@ -15,6 +15,7 @@ import { EnemyView } from './entities/EnemyView';
 import { canAct, isIdle } from './entities/Player';
 import { PlayerView } from './entities/PlayerView';
 import { ClickMarkerPool } from './fx/ClickMarker';
+import { DamageNumbers } from './fx/DamageNumbers';
 import { cursorCss, type CursorKind } from './fx/cursors';
 import { createSceneLighting, FlickerLight, type SceneLighting } from './fx/lighting';
 import { PathDebugLine } from './fx/PathDebug';
@@ -32,7 +33,7 @@ import { blockPlayerByUnits, updateEnemies } from './systems/AISystem';
 import { cancelAttack, findAutoTarget, orderAttack, updatePlayerAttack } from './systems/AttackSystem';
 import { emptyGrey, updatePlayerHealth } from './systems/HealthSystem';
 import { issueMove, stopUnit, updatePlayerMovement } from './systems/MovementSystem';
-import { buyUpgrade, refreshPlayerStats } from './upgrades/upgrades';
+import { buyUpgrade, currentStats, refreshPlayerStats } from './upgrades/upgrades';
 import { createWorld, findEnemy, spawnEnemy, type World } from './World';
 
 /**
@@ -57,6 +58,7 @@ export class Game implements GameApi {
   private readonly clickMarkers: ClickMarkerPool;
   private readonly reticle: TargetReticle;
   private readonly shotFx: ShotFx;
+  private readonly numbers: DamageNumbers;
   private readonly pathDebug: PathDebugLine;
   private readonly resizeObserver: ResizeObserver;
   private readonly rng = new Rng(777);
@@ -113,6 +115,7 @@ export class Game implements GameApi {
     this.clickMarkers = new ClickMarkerPool(this.scene);
     this.reticle = new TargetReticle(this.scene);
     this.shotFx = new ShotFx(this.scene);
+    this.numbers = new DamageNumbers(container);
     this.pathDebug = new PathDebugLine(this.scene);
 
     const { clientWidth: w, clientHeight: h } = container;
@@ -150,6 +153,7 @@ export class Game implements GameApi {
     this.stopLoop?.();
     this.stopLoop = null;
     this.input.dispose();
+    this.numbers.dispose();
     this.resizeObserver.disconnect();
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh || obj instanceof THREE.Line || obj instanceof THREE.Sprite) {
@@ -181,6 +185,7 @@ export class Game implements GameApi {
         break;
       case 'applySettings':
         this.settings = cmd.settings;
+        if (!cmd.settings.showDamageNumbers) this.numbers.clear();
         this.applyRules();
         this.input.setWasd(cmd.settings.wasdMovement);
         break;
@@ -326,6 +331,7 @@ export class Game implements GameApi {
     this.lighting.follow(this.cameraCtl.focusRender);
     for (const f of this.flickers) f.update(this.timeSec);
     this.clickMarkers.update(dtSec);
+    this.numbers.update(dtSec, this.cameraCtl.camera, this.container.clientWidth, this.container.clientHeight);
     this.shotFx.update(dtSec);
     this.reticle.update(dtSec, this.settings.targetIndicator ? this.reticleTarget() : null);
     this.pathDebug.update(player, this.playerView.renderPos, this.debugVisible);
@@ -383,23 +389,44 @@ export class Game implements GameApi {
           this.shotFx.fire(muzzle, aim);
           break;
         }
-        case 'damage':
-          this.enemyViews.get(ev.targetId)?.onHit();
+        case 'damage': {
+          const view = this.enemyViews.get(ev.targetId);
+          view?.onHit();
+          if (view && this.settings.showDamageNumbers) {
+            const crit = ev.crit && this.settings.showCrits;
+            this.numbers.spawn(crit ? 'crit' : 'damage', `${Math.round(ev.amount)}${crit ? '!' : ''}`, view.numberAnchor(this.tmpA));
+          }
           break;
+        }
         case 'playerHit':
+          if (ev.amount <= 0) break;
           this.playerView.onHurt();
+          if (this.settings.showDamageNumbers) this.numbers.spawn('playerHurt', `-${Math.round(ev.amount)}`, this.playerNumberAnchor());
+          break;
+        case 'greyRecovered':
+          if (this.settings.showDamageNumbers && ev.amount >= 1) {
+            this.numbers.spawn('heal', `+${Math.round(ev.amount)}`, this.playerNumberAnchor());
+          }
+          break;
+        case 'goldGained':
+          if (this.settings.showDamageNumbers) {
+            this.numbers.spawn('gold', `+${ev.amount}g`, this.tmpA.set(ev.at.x * RENDER_SCALE, 0.6, ev.at.y * RENDER_SCALE));
+          }
           break;
         case 'zombieSwing':
         case 'zombieWhiff':
         case 'playerDied':
-        case 'goldGained':
-        case 'greyRecovered':
           break;
         default:
           assertNever(ev);
       }
     }
     this.world.events.length = 0;
+  }
+
+  private playerNumberAnchor(): THREE.Vector3 {
+    const r = this.playerView.root.position;
+    return this.tmpB.set(r.x, 1.9, r.z);
   }
 
   /** The committed attack target, or else who auto-attack would pick next. */
@@ -482,15 +509,7 @@ export class Game implements GameApi {
         },
         gold: p.gold,
         upgrades: this.publishedUpgradesKey,
-        stats: {
-          maxHp: p.maxHp,
-          hpRegen: p.hpRegen,
-          greyFraction: p.greyFraction,
-          moveSpeed: p.moveSpeed,
-          attackDamage: p.attackDamage,
-          attackSpeed: p.attackSpeed,
-          attackRange: p.attackRange,
-        },
+        stats: currentStats(p),
         unitCount,
       });
     }

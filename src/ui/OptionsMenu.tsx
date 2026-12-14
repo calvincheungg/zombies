@@ -55,6 +55,24 @@ export function OptionsMenu({ open, onClose }: { open: boolean; onClose(): void 
           checked={settings.hoverHighlight}
           onChange={(v) => update({ hoverHighlight: v })}
         />
+        <Toggle
+          label="Show damage numbers"
+          hint="Damage dealt and taken, grey health recovered, gold."
+          checked={settings.showDamageNumbers}
+          onChange={(v) => update({ showDamageNumbers: v })}
+        />
+        <Toggle
+          label="Show crits"
+          hint="Critical hits pop larger in gold with a “!”."
+          checked={settings.showCrits}
+          onChange={(v) => update({ showCrits: v })}
+        />
+        <Toggle
+          label="Show stats"
+          hint="Stats panel in the bottom-left corner."
+          checked={settings.showStats}
+          onChange={(v) => update({ showStats: v })}
+        />
         <div className="opt-row">
           <span className="opt-text">
             <span className="opt-label">Cursor size</span>

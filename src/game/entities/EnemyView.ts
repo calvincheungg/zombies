@@ -108,6 +108,11 @@ export class EnemyView {
     return out.set(this.root.position.x, this.height * 0.6, this.root.position.z);
   }
 
+  /** Where floating numbers start, just above the head (render units). */
+  numberAnchor(out: THREE.Vector3): THREE.Vector3 {
+    return out.set(this.root.position.x, this.height + 0.55, this.root.position.z);
+  }
+
   get pickHeight(): number {
     return this.height;
   }

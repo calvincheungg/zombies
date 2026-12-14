@@ -34,6 +34,10 @@ export const CONFIG = {
     /** Share of the attack period spent winding up. Moving during windup cancels the shot. */
     windupFraction: 0.25,
     attackDamage: 60,
+    /** Chance for a basic attack to crit (0–1). */
+    critChance: 0.1,
+    /** Damage multiplier on a crit. */
+    critDamage: 1.75,
     /** How often a chasing attack order re-paths toward a moving target. */
     chaseRepathSec: 0.2,
   },

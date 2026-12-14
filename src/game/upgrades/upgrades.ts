@@ -1,5 +1,5 @@
 import type { Player } from '../entities/Player';
-import { computeStats, type StatModifier } from '../stats';
+import { computeStats, STAT_KEYS, type StatModifier, type Stats } from '../stats';
 import { findUpgrade, upgradeCost, UPGRADES } from './catalog';
 
 export type BuyResult = 'ok' | 'unknown' | 'maxed' | 'tooPoor';
@@ -29,6 +29,13 @@ export function refreshPlayerStats(p: Player): void {
   p.attackDamage = s.attackDamage;
   p.attackSpeed = s.attackSpeed;
   p.attackRange = s.attackRange;
+  p.critChance = Math.min(1, s.critChance);
+  p.critDamage = s.critDamage;
+}
+
+/** The player's current (post-upgrade) stats. */
+export function currentStats(p: Player): Stats {
+  return Object.fromEntries(STAT_KEYS.map((k) => [k, p[k]])) as Stats;
 }
 
 export function buyUpgrade(p: Player, id: string): BuyResult {

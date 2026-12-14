@@ -4,6 +4,7 @@ import { HealthBar } from './HealthBar';
 import { OptionsMenu } from './OptionsMenu';
 import { PracticeTool } from './PracticeTool';
 import { Shop } from './Shop';
+import { StatsPanel } from './StatsPanel';
 
 export function Hud() {
   const cameraLocked = useGameStore((s) => s.cameraLocked);
@@ -83,6 +84,7 @@ export function Hud() {
       <Shop open={shopOpen} onClose={closeShop} />
 
       <HealthBar />
+      <StatsPanel />
 
       <OptionsMenu open={optionsOpen} onClose={closeOptions} />
     </div>
