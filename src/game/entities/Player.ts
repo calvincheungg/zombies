@@ -1,0 +1,81 @@
+import type { EntityId } from '../commands';
+import { CONFIG } from '../config';
+import { ZERO, type Vec2 } from '../math/vec2';
+import type { Stats } from '../stats';
+import type { MobileUnit } from './Entity';
+
+/** Basic-attack state. The attack period starts when the windup starts. */
+export interface PlayerAttack {
+  targetId: EntityId | null;
+  /** True when the target was picked by auto-attack (auto-attack doesn't chase). */
+  auto: boolean;
+  /** Seconds until the next attack may start. */
+  cooldown: number;
+  /** Seconds left in the current windup, or null when not winding up. */
+  windup: number | null;
+  /** Countdown to the next chase re-path. */
+  repathIn: number;
+}
+
+export interface Player extends MobileUnit {
+  readonly kind: 'player';
+  hp: number;
+  /** Stats before upgrades. The flat fields below are derived from these plus upgrades. */
+  readonly baseStats: Stats;
+  maxHp: number;
+  hpRegen: number;
+  attackRange: number;
+  attackSpeed: number;
+  attackDamage: number;
+  /** WASD direction (zero = none). Takes priority over the click path. */
+  inputDir: Vec2;
+  attack: PlayerAttack;
+  gold: number;
+  /** Upgrade id → level bought. */
+  upgrades: Record<string, number>;
+}
+
+export function createPlayer(id: EntityId, spawn: Vec2): Player {
+  const c = CONFIG.player;
+  const baseStats: Stats = {
+    maxHp: c.maxHp,
+    hpRegen: c.hpRegen,
+    moveSpeed: c.moveSpeed,
+    attackDamage: c.attackDamage,
+    attackSpeed: c.attackSpeed,
+    attackRange: c.attackRange,
+  };
+  return {
+    kind: 'player',
+    id,
+    pos: spawn,
+    prevPos: spawn,
+    facing: -Math.PI / 2,
+    radius: c.radius,
+    alive: true,
+    moveSpeed: c.moveSpeed,
+    path: [],
+    pathIndex: 0,
+    moveTarget: null,
+    hp: c.maxHp,
+    baseStats,
+    maxHp: c.maxHp,
+    hpRegen: c.hpRegen,
+    attackRange: c.attackRange,
+    attackSpeed: c.attackSpeed,
+    attackDamage: c.attackDamage,
+    inputDir: ZERO,
+    attack: { targetId: null, auto: false, cooldown: 0, windup: null, repathIn: 0 },
+    gold: c.startingGold,
+    upgrades: {},
+  };
+}
+
+/** Whether buffered commands may execute. Cast lock will be added here with abilities. */
+export const canAct = (p: Player): boolean => p.alive;
+
+export const hasInputDir = (p: Player): boolean => p.inputDir.x !== 0 || p.inputDir.y !== 0;
+
+/** Not moving, not attacking, not steering with WASD. */
+export const isIdle = (p: Player): boolean =>
+  p.pathIndex >= p.path.length && !hasInputDir(p) && p.attack.targetId === null;
